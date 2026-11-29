@@ -186,6 +186,9 @@ header + .wrap{padding-top:14px}
 /* اللوحات: من غير خلفيات رمادية، خطوط فاصلة هادية */
 .panel{border-radius:var(--r);border-color:var(--line);margin-top:18px}
 .panel>h2{background:none;border-bottom:1px solid var(--seam);font-size:15px;font-weight:600;padding:14px 16px}
+.panel>summary>h2{background:none;border-bottom:1px solid var(--seam);font-size:15px;font-weight:600;padding:14px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.panel>summary{list-style:none}.panel>summary::-webkit-details-marker{display:none}
+details.mvform:not([open])>summary>h2{border-bottom:none}
 .panel>h2 em{font-size:12.5px}
 .pad{padding:16px}
 
@@ -1248,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '29-11 · 13:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '29-11 · 14:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6489,20 +6492,18 @@ function viewMove(dir){
   const bulkInOn = isIn && ui.bulkIn.on;
   return `${isIn && !bulkInOn ? prAwaitingPanel() : ''}${!isIn?dispatchLockBanner():''}
   ${bulkOn?bulkOutPanel():bulkInOn?bulkInPanel():`
-  <div class="panel">
-    <h2>${isIn?t('record_in'):t('record_out')}
-      ${isIn?`<button class="btn sm" data-act="toggle-bulk-in" style="margin-inline-start:auto">${t('bulk_in_btn')}</button>`:''}
-      ${!isIn?`<button class="btn sm" data-act="toggle-bulk" style="margin-inline-start:auto">${t('bulk_out_btn')}</button>`:''}</h2>
+  <details class="panel mvform" ${(!isIn || ui.inFormOpen || !prAwaitingCount())?'open':''} ontoggle="${isIn?'ui.inFormOpen=this.open':''}">
+    <summary style="cursor:${isIn?'pointer':'default'}" ${isIn?'':'onclick="event.preventDefault()"'}><h2 style="margin:0">${isIn?'➕ '+t('record_in')+' <span class="hint" style="font-weight:400">— من غير طلب شراء</span>':t('record_out')}
+      ${isIn?`<button class="btn sm" data-act="toggle-bulk-in" onclick="event.preventDefault()" style="margin-inline-start:auto">${t('bulk_in_btn')}</button>`:''}
+      ${!isIn?`<button class="btn sm" data-act="toggle-bulk" style="margin-inline-start:auto">${t('bulk_out_btn')}</button>`:''}</h2></summary>
     <div class="pad">
       <div class="grid">
-        <div style="grid-column:span 2"><label class="f">${t('category')} <span style="color:var(--muted)">${t('optional_narrow')}</span></label>
-          <select id="m-cat" style="width:100%">${cats().map(c=>`<option ${ui.moveCat===c?'selected':''}>${c}</option>`).join('')}</select></div>
         <div style="grid-column:span 2"><label class="f">${t('item')}</label>
-          <input type="text" id="m-item-search" list="m-item-list" placeholder="اكتب اسم الصنف للبحث…" style="width:100%" autocomplete="off">
-          <datalist id="m-item-list">${S.items.filter(i=>ui.moveCat==='الكل'||i.cat===ui.moveCat).map(i=>`<option value="${esc(i.name)}">${esc(i.cat)} · ${esc(i.unit)}</option>`).join('')}</datalist>
-          <select id="m-item" style="width:100%;margin-top:6px"><option value="">${t('choose_item')}</option>
-          ${S.items.filter(i=>ui.moveCat==='الكل'||i.cat===ui.moveCat).map(i=>`<option value="${i.id}">${esc(i.name)} (${esc(i.unit)}) · ${esc(i.cat)}</option>`).join('')}</select>
-          <div class="hint" id="m-item-hint" style="margin-top:4px">اكتب فوق للبحث السريع، أو اختار من القايمة</div></div>
+          <input type="text" id="m-item-search" list="m-item-list" placeholder="🔎 اكتب جزء من اسم الصنف…" style="width:100%" autocomplete="off">
+          <datalist id="m-item-list">${S.items.map(i=>`<option value="${esc(i.name)}">${esc(i.cat)} · ${esc(i.unit)}</option>`).join('')}</datalist>
+          <select id="m-item" style="width:100%;margin-top:6px;display:${ui.mvPickList?'block':'none'}"><option value="">${t('choose_item')}</option>
+          ${S.items.map(i=>`<option value="${i.id}">${esc(i.name)} (${esc(i.unit)}) · ${esc(i.cat)}</option>`).join('')}</select>
+          <div class="hint" style="margin-top:4px"><span id="m-item-hint">اكتب واختار من الاقتراحات</span> · <a href="#" onclick="ui.mvPickList=!ui.mvPickList;const x=document.getElementById('m-item');x.style.display=ui.mvPickList?'block':'none';return false">📋 القايمة كلها</a></div></div>
         <div id="m-qtybox"><label class="f">${t('qty')}</label>
           <div style="display:flex;gap:6px">
             <input type="number" step="any" id="m-packs" style="width:78px" placeholder="${t('count_ph')}">
@@ -6536,6 +6537,9 @@ function viewMove(dir){
           :`<label class="f">${t('note')}</label><input type="text" id="m-party" style="width:100%">`}</div>
         ${ui.moveReason==='مرتجع للمورد'?`<div><label class="f">سعر الوحدة وقت الشراء <span class="hint">(بيتعبّى تلقائي)</span></label><input type="number" step="any" id="m-retprice" style="width:100%"><div class="hint" id="m-retprice-hint" style="margin-top:4px"></div></div>`:''}`}
         <div><label class="f">${t('date')}</label><input type="date" id="m-date" value="${today()}" style="width:100%"></div>
+      </div>
+      <details ${ui.mvMore?'open':''} ontoggle="ui.mvMore=this.open" style="margin-top:10px"><summary class="hint" style="cursor:pointer;font-size:13.5px">➕ تفاصيل إضافية (اختياري): تاريخ الإنتاج، الحرارة${isIn?'، الصلاحية، صورة الفاتورة':''}</summary>
+      <div class="grid" style="margin-top:8px">
         <div><label class="f">${t('prod_date')} <span class="hint">${t('optional')}</span></label><input type="date" id="m-proddate" style="width:100%"></div>
         <div><label class="f">${t('temp')} <span class="hint">${t('optional')}</span></label><input type="number" step="any" id="m-temp" placeholder="${t('temp_ph')}" style="width:100%"></div>
         ${isIn?`<div><label class="f">تاريخ الصلاحية <span class="hint">(اختياري)</span></label><input type="date" id="m-expdate" style="width:100%"><div class="hint" style="margin-top:4px">كل كمية بتتسجل بتاريخ صلاحيتها لوحدها — تقدر تتابعها من تبويب "الصلاحيات"</div></div>`:''}
@@ -6544,15 +6548,15 @@ function viewMove(dir){
           <input type="file" id="m-invoice" accept="image/*" capture="environment" style="width:100%;font-size:12.5px">
           <div class="hint" id="m-invoice-hint" style="margin-top:4px">${DB.on?'صوّر الفاتورة أو اختار صورة من جهازك — هتتربط بالحركة دي وتقدر ترجعلها أي وقت':'لازم تكون متصل بالقاعدة عشان ترفع صور'}</div>
         </div>`:''}
-      </div>
+      </div></details>
       <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
         <input type="hidden" id="m-qty" value="">
         <button class="btn p" data-act="add-move" data-dir="${dir}">${isIn?t('add_in'):t('record_out_btn')}</button>
         ${isIn?`<span class="hint">${t('price_hint')}</span>`:`<span class="hint">${t('balance_hint')}</span>`}
       </div>
     </div>
-  </div>`}
-  <div class="panel"><div class="pad"><div class="cards">
+  </details>`}
+  <div class="panel" style="display:none"><div class="pad"><div class="cards">
     <div class="card"><div class="k">${t('moves_count')}</div><div class="v">${cardRows.length}</div><div class="s">${ui.mvDay?esc(ui.mvDay):periodLabel(S.period)}</div></div>
     <div class="card"><div class="k">${t('total_qty')}</div><div class="v">${fmt(cardRows.reduce((s,m)=>s+ +m.qty,0))}</div><div class="s">${t('total_moves')}</div></div>
     ${isIn?`<div class="card"><div class="k">${t('total_value')}</div><div class="v">${money(cardRows.reduce((s,m)=>s+m.qty*(m.price||0),0))}</div><div class="s">${t('currency')}</div></div>`
@@ -6565,11 +6569,16 @@ function viewMove(dir){
   ${!isIn?dupBatchPanel():''}
   <div class="panel">
     <h2>${isIn?t('of_in'):t('of_out')} <em>${shownMoves.length} / ${rows.length}</em>
+      <span class="hint" style="font-weight:400">${ui.mvDay?esc(ui.mvDay):periodLabel(S.period)} · ${new Set(cardRows.map(m=>m.itemId)).size} صنف${isIn?` · ${money(cardRows.reduce((s,m)=>s+m.qty*(m.price||0),0))} د.إ`:''}</span>
       ${!isIn?`<button class="btn sm" data-act="sale-inv-open" style="margin-inline-start:auto;border-color:#C8222A;color:#C8222A">💵 فواتير البيع</button><button class="btn sm" data-act="print-consolidated-open">طباعة فاتورة مجمّعة لفرع</button>`:`<button class="btn sm p" data-act="print-in-open" style="margin-inline-start:auto">🖨️ طباعة فاتورة استلام (كذا صنف)</button>`}
-      ${isIn&&ROLE==='owner'?`<button class="btn sm" data-act="in-recovery-open">استيراد وارد بالجملة</button>`:''}
+
       ${isIn&&ROLE==='owner'&&zeroPriceInMoves().length?`<button class="btn sm danger" data-act="fix-zero-prices">صحّح ${zeroPriceInMoves().length} حركة سعرها صفر</button>`:''}
-      ${ROLE==='owner'&&DB.on?`<button class="btn sm" data-act="db-pull-quiet" ${isIn?'style="margin-inline-start:auto"':''} title="اسحب أحدث حركات مسجّلة من القاعدة">${DB.busy?'بيحدّث…':'🔄 تحديث دلوقتي'}</button>`:''}
-      <button class="btn sm g" data-act="mv-export" data-dir="${dir}" ${(isIn&&!(ROLE==='owner'&&DB.on))?'style="margin-inline-start:auto"':''}>${t('export_csv')}</button></h2>
+      <details class="mvtools" style="margin-inline-start:auto;position:relative"><summary class="btn sm" style="list-style:none">⋯ أدوات</summary>
+        <div style="position:absolute;inset-inline-end:0;top:110%;z-index:20;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:190px">
+          ${ROLE==='owner'&&DB.on?`<button class="btn sm" data-act="db-pull-quiet">${DB.busy?'بيحدّث…':'🔄 تحديث من القاعدة'}</button>`:''}
+          <button class="btn sm" data-act="mv-export" data-dir="${dir}">${t('export_csv')}</button>
+          ${isIn&&ROLE==='owner'?`<button class="btn sm" data-act="in-recovery-open">استيراد وارد بالجملة</button>`:''}
+        </div></details></h2>
     <div class="pad">
       <div class="bar">
         <input type="text" class="grow" id="mv-q" placeholder="${t('search_item_party')}" value="${esc(ui.mvQ||'')}">
@@ -9094,6 +9103,7 @@ async function prAutoExpire(){
     n++; names.push(`${r.supplier||''}: ${r.itemName}`); });
   if(n){ const ok=await savePurchaseRequests(); if(ok) toast(`🔒 اتقفل تلقائي ${n} صنف من طلبات شراء عدّى ميعادها بيومين — اتسجلوا «ما وصلش»`); }
 }
+function prAwaitingCount(){ try{ return purReqLoaded ? prOpenGroups().length : 0; }catch(e){ return 0; } }
 function prAwaitingPanel(){
   if(DB.on && !purReqLoaded){ fetchPurchaseRequests().then(()=>{ if(tab==='in') render(); }); return ''; }
   const gs=prOpenGroups(); if(!gs.length) return '';
