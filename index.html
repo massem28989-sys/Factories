@@ -1248,7 +1248,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '29-11 · 12:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '29-11 · 13:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -1643,6 +1643,19 @@ const moveSig = m => m.dir+'|'+m.itemId+'|'+m.qty+'|'+m.price+'|'+m.date+'|'+(m.
    بنحفظ وقت "بداية الجرد"، وأي رقم محلي اتسجل قبل الوقت ده بيتشال بدل ما يتدمج */
 let COUNTS_LOADED_AT = Date.now();
 const COUNT_TOUCHED = {};   // itemId → وقت ما اتكتب الرقم على الجهاز ده
+// أرقام جرد اتكتبت ولسه ما اتأكدش إنها وصلت للسيرفر — بتفضل هنا وتتبعت تاني لحد ما توصل (مفيش رقم يضيع لو النت قطع أو تاب تاني عمل تحديث)
+const COUNT_PENDING = {};   // itemId → qty (أو null = اتمسح)
+let _cntRetryT=null;
+function countPendingN(){ return Object.keys(COUNT_PENDING).length; }
+function countSend(id, qty){ COUNT_PENDING[id]=qty;
+  return syncOneCount(id, qty).then(ok=>{ if(ok){ if(COUNT_PENDING[id]===qty) delete COUNT_PENDING[id]; } else countRetryLater(); updCountPendingUI(); return ok; }); }
+function countRetryLater(){ if(_cntRetryT) return; _cntRetryT=setTimeout(async()=>{ _cntRetryT=null;
+  for(const [id,q] of Object.entries(COUNT_PENDING)){ const ok=await syncOneCount(id,q); if(ok && COUNT_PENDING[id]===q) delete COUNT_PENDING[id]; }
+  if(countPendingN()) countRetryLater(); updCountPendingUI(); }, 8000); }
+function cntPendingBar(){ const n=countPendingN(); return `<div id="cnt-pending" style="margin:0 0 8px;font-size:13.5px;font-weight:600;color:${n?'#B36B00':'#2E7D32'}">${n?`⏳ <b>${n}</b> رقم لسه بيتحفظ — ما تقفلش الصفحة`:'✓ كل الأرقام اتحفظت'}</div>`; }
+function updCountPendingUI(){ const el=document.getElementById('cnt-pending'); if(!el) return; const n=countPendingN();
+  el.innerHTML = n ? `⏳ <b>${n}</b> رقم لسه بيتحفظ — ما تقفلش الصفحة` : '✓ كل الأرقام اتحفظت'; el.style.color = n ? '#B36B00' : '#2E7D32'; }
+window.addEventListener('beforeunload', e=>{ if(countPendingN()){ e.preventDefault(); e.returnValue='فيه أرقام جرد لسه ما اتحفظتش'; return e.returnValue; } });
 async function syncOneCount(itemId, qty){
   if(!DB.on) return false;
   PENDING_SYNCS++;
@@ -2255,7 +2268,11 @@ async function pushAll(quiet){
       try{ const rr=await sb('stock_settings?'+fEq()+'&k=eq.count_reset&select=v',{prefer:'return=representation'});
         const rv=rr&&rr[0]&&rr[0].v; if(rv && rv.period===P && +rv.at>COUNTS_LOADED_AT){
           local={}; for(const [k,v] of Object.entries(S.counts)) if((COUNT_TOUCHED[k]||0)>+rv.at) local[k]=v; COUNTS_LOADED_AT=Date.now(); } }catch(e){}
-      const merged = {...remote, ...local};   // اللي عندنا له الأولوية، والباقي بيتحافظ عليه
+      // مهم: الجهاز ده ما يرفعش غير الأرقام اللي اتكتبت عليه بعد آخر تحميل (أو اللي لسه مستنية).
+      // قبل كده كان بيرفع كل اللي عنده — فتاب فاتح من بدري كان بيرجّع رقم قديم فوق رقم اتكتب من تاب/جهاز تاني.
+      const mine={}; for(const [k,v] of Object.entries(local)) if((COUNT_TOUCHED[k]||0)>=COUNTS_LOADED_AT || k in COUNT_PENDING) mine[k]=v;
+      for(const [k,q] of Object.entries(COUNT_PENDING)) if(q===null) delete remote[k];
+      const merged = {...remote, ...mine};
       S.counts = merged;                       // نحدّث نسختنا المحلية كمان عشان الشاشة تبان صح
       const cs=Object.entries(merged).map(([k,v])=>({factory:F,period:P,item_id:k,qty:+v||0}));
       // حفظ آمن: نحدّث/نضيف بس (المدموج فيه كل اللي على السيرفر أصلًا، فمفيش حاجة محتاجة تتمسح)
@@ -2381,6 +2398,7 @@ async function pullAll(silent){
     MOVE_SIG.clear(); S.moves.forEach(m=>MOVE_SIG.set(m.id, moveSig(m))); // دي اللي على السيرفر فعلًا
     const ct=await sbAll('stock_counts?'+fEq()+'&period=eq.'+encodeURIComponent(period)+'&select=*&order=item_id.asc',{prefer:'return=representation'})||[];
     S.counts={}; ct.forEach(c=>S.counts[c.item_id]=+c.qty); COUNTS_LOADED_AT=Date.now();
+    for(const [id,q] of Object.entries(COUNT_PENDING)){ if(q===null) delete S.counts[id]; else S.counts[id]=q; } // اللي لسه ما وصلش ما يضيعش
     const rc=await sbAll('stock_recipes?'+fEq()+'&select=*',{prefer:'return=representation'})||[];
     S.recipes=rc.map(r=>({id:r.id,name:r.name,outItemId:r.out_item,outQty:+r.out_qty,lines:r.lines||[]}));
     REC_SIG.clear(); S.recipes.forEach(r=>REC_SIG.set(r.id, recSig(r)));
@@ -6207,7 +6225,7 @@ function viewCount(){
   S.items.forEach(it=>{ const c=calc(it); if(!c.has||Math.abs(c.diff)<=0.0001) return; const v=c.diff*(+it.price||0); if(v>0){surV+=v;surN++;} else {shV+=v;shN++;} });
   // الفرق الكلي = فرق جرد (عدّ) + فرق تقييم (وارد اتسجل بسعر غير سعر الكارت الحالي — زي وارد المخزن الرئيسي بصفر، أو سعر اتغير)
   const countDiff=n2(surV+shV), revalDiff=n2(d-countDiff);
-  return `${unitDriftPanel()}
+  return `${unitDriftPanel()}${cntPendingBar()}
   <div class="panel"><div class="pad">
     <div class="ledger">
       <div class="cell"><div class="k">أول المدة</div><div class="v">${money(sumOpen)}</div></div>
@@ -6309,7 +6327,7 @@ function viewCountManager(){
       <div style="margin-top:10px"><button class="btn p" data-act="db-pull-quiet">حاول تاني</button></div>
     </div></div>`;
   }
-  return `
+  return `${cntPendingBar()}
   <div class="panel"><div class="pad">
     <div class="hint">اكتب الكمية اللي عدّيتها فعليًا في المخزن قدام كل صنف. لما تخلص، دوس <b>«إرسال الجرد»</b> تحت. تقدر تدوس ↓ أو Enter بعد كل رقم عشان تنتقل للصنف اللي بعده.<br>
     <b>الأصناف اللي ليها شدّ</b> (زي كرتونة = 12 حبة) تقدر تعد بالكرتونة مباشرة وتسيب النظام يحوّلها — بدّل الوحدة من القايمة جنب الخانة.</div>
@@ -10332,8 +10350,8 @@ function bind(){
       if(qty===null) delete S.counts[id]; else S.counts[id]=qty; COUNT_TOUCHED[id]=Date.now();
       saveTx();
       render();
-      syncOneCount(id, qty).then(ok=>{
-        if(!ok && DB.on) toast('رقم صنف متسجّلش، دخله تاني',1);
+      countSend(id, qty).then(ok=>{
+        if(!ok && DB.on) toast('النت فيه مشكلة — الرقم محفوظ على الجهاز وهيتبعت لوحده أول ما يرجع. ما تقفلش الصفحة.',1);
       });
     };
     inp.onkeydown=e=>{
