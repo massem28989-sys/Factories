@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '29-11 · 14:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '29-11 · 14:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8079,10 +8079,11 @@ function soCards(){
   const dailySups=S.suppliers.filter(soIsDaily);
   for(const sup of dailySups){ const have=new Set((by.get(sup)||[]).map(r=>r.it.id));
     (by.get(sup)||[]).forEach(r=>{ if(SO.qty[r.it.id]!==undefined) return; const u=soUsual(r.it.id); if(u>0){ r.qty=soNice(r.it,u); r.usual=true; r.on=!SO.off[r.it.id]; } });
+    const C0=prCfg(), enough=C0.cover+C0.lead; // صنف رصيده يكفي أكتر من كده مش محتاج يتطلب النهارده حتى لو المورد يومي
     const recent=new Set((PURCHASE_REQUESTS||[]).filter(r=>r.supplier===sup && String(r.createdAt||'').slice(0,10)>=from).map(r=>r.itemId));
     for(const it of S.items){ if(have.has(it.id) || isUntracked(it.id) || activeRecipeOf(it.id)) continue; if(lastSupplierOf(it.id)!==sup || !recent.has(it.id)) continue;
       if(openOrderedQty(it.id)>0) continue;
-      const r=smartOrderRow(it,true,sup); if(!r) continue; r.usual=true; const u=soUsual(it.id); if(u>0) r.qty=soNice(it,u);
+      const r=smartOrderRow(it,true,sup); if(!r) continue; if(r.daysLeft!=null && r.daysLeft>enough && !SO.extra.includes(it.id)) continue; r.usual=true; const u=soUsual(it.id); if(u>0) r.qty=soNice(it,u);
       if(SO.qty[it.id]!==undefined) r.qty=+SO.qty[it.id]||0; r.on=!SO.off[it.id] && r.qty>0; add(sup,r); } }
   const cards=[...by.entries()].map(([sup,list])=>{ list.sort((a,b)=>(a.daysLeft==null?99:a.daysLeft)-(b.daysLeft==null?99:b.daysLeft));
     const on=list.filter(r=>r.on); return { sup, list, on, daily:soIsDaily(sup), val:on.reduce((t,r)=>t+r.qty*(+r.it.price||0),0),
@@ -8135,6 +8136,16 @@ function smartOrderPanel(){
     .so-q input{width:64px;text-align:center;font-weight:700;font-size:15px;padding:4px}
     .so-u{font-size:12.5px;color:#555;min-width:44px}
     .so-ex{padding:8px 12px;border-top:1px dashed #ddd;background:#F9FBF7;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .so-split{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;align-items:start}
+    .so-side{display:flex;flex-direction:column;gap:4px;position:sticky;top:8px;max-height:80vh;overflow:auto}
+    .so-sb{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:9px 10px;border:1px solid #e6dfdb;border-radius:10px;background:#fff;cursor:pointer;font:inherit;text-align:start}
+    .so-sb:hover{background:#FBF6F3}.so-sb.on{background:var(--brand,#7A2E14);color:#fff;border-color:transparent}
+    .so-sbn{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .so-sbc{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.06);border-radius:20px;padding:1px 8px}
+    .so-sb.on .so-sbc{background:rgba(255,255,255,.2)}
+    .so-dot{width:8px;height:8px;border-radius:50%;background:#D32F2F;display:inline-block}
+    .so-main .so-card{margin:0}
+    @media (max-width:760px){ .so-split{grid-template-columns:1fr} .so-side{flex-direction:row;overflow-x:auto;position:static;padding-bottom:4px} .so-sb{flex:0 0 auto} }
     @media (max-width:560px){ .so-row{flex-wrap:wrap} .so-nm{flex-basis:100%} }
   </style>
   <div class="panel" style="border:2px solid var(--brand)">
@@ -8142,7 +8153,10 @@ function smartOrderPanel(){
     <div class="pad" style="padding-top:0">
       <div class="hint" style="margin-bottom:10px;line-height:1.8">كارت لكل مورد بالكميات المقترحة (متقرّبة للكرتونة). راجع الأرقام، و<b>دوس «ابعت واتساب»</b> — الطلب بيتعمل ويتبعت للمورد في دوسة واحدة.</div>
       ${sentT.length?`<div style="margin-bottom:10px;font-size:13.5px;color:#2E6B1F">✓ اتبعت النهارده لـ: ${sentT.map(esc).join('، ')}</div>`:''}
-      ${cards.length?cards.map(cardHtml).join(''):`<div class="empty">✅ كل الأصناف مكفية لحد الطلب الجاي — مفيش حاجة محتاجة تتطلب دلوقتي.</div>`}
+      ${cards.length?(()=>{ let sel=cards.find(c=>c.sup===SO.pick); if(!sel){ sel=cards[0]; SO.pick=sel.sup; }
+        return `<div class="so-split"><div class="so-side">${cards.map(c=>{ const red=c.list.some(r=>r.on&&r.daysLeft!=null&&r.daysLeft<1);
+          return `<button class="so-sb${c===sel?' on':''}" data-act="so-pick" data-s="${esc(c.sup)}"><span class="so-sbn">${c.daily?'🔁 ':''}${c.sup?esc(c.sup):'من غير مورد'}</span><span class="so-sbc">${red?'<i class="so-dot"></i>':''}${c.on.length}</span></button>`; }).join('')}</div>
+          <div class="so-main">${cardHtml(sel)}</div></div>`; })():`<div class="empty">✅ كل الأصناف مكفية لحد الطلب الجاي — مفيش حاجة محتاجة تتطلب دلوقتي.</div>`}
       <details style="margin-top:4px"><summary class="hint" style="cursor:pointer">➕ ضيف صنف مش في القايمة · ⚙ إعدادات الحساب</summary>
         <div style="margin-top:8px">${itemPickerHtml('so-add','اكتب جزء من اسم الصنف…')}</div>
         <div class="hint" style="margin-top:8px">الكمية بتكفي ${own?`<input type="number" min="1" step="1" id="so-cover" value="${C.cover}" style="width:52px;text-align:center">`:`<b>${C.cover}</b>`} يوم، والمورد بيورّد خلال ${own?`<input type="number" min="0" step="1" id="so-lead" value="${C.lead}" style="width:52px;text-align:center">`:`<b>${C.lead}</b>`} يوم.</div>
@@ -13815,6 +13829,7 @@ async function _act(a,d){
     ui.modal=null; ui.soAdd=null; toast(`اتضاف ${n} صنف لطلب ${P.sup}`); return render(); }
   if(a==='so-add-extra'){ const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}}); const r=smartOrderRow(item(d.id),true,d.s); if(!r) return;
     if(!SO.extra.includes(d.id)) SO.extra.push(d.id); SO.sup[d.id]=d.s; SO.qty[d.id]=String(r.qty); delete SO.off[d.id]; return render(); }
+  if(a==='so-pick'){ (ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}})).pick=d.s; return render(); }
   if(a==='so-step'||a==='so-skip'||a==='so-unskip'||a==='so-edit'){ const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
     if(a==='so-edit'){ SO.edit=SO.edit||{}; SO.edit[d.s]=!SO.edit[d.s]; return render(); }
     const id=d.id, it=item(id); if(!it) return; const row=soCards().flatMap(c=>c.list).find(r=>r.it.id===id);
