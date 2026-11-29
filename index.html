@@ -1248,7 +1248,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '27-11 · 21:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '29-11 · 12:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8010,6 +8010,7 @@ function smartOrderRow(it, forced, supOverride, soonOnly){
   else if(!forced && !low) return null;
   let qty=n2(Math.max(0, target-avail)); if(qty>0 && !/^(كيلو|كجم|kg|لتر|l|جرام|جم|g)$/i.test(String(it.unit||'').trim())) qty=Math.ceil(qty-1e-9); let packNote='', orderQty=qty, orderUnit=it.unit, orderSize=1;
   if(it.packSize>0 && it.packUnit && qty>0){ const packs=Math.ceil(qty/it.packSize); qty=n2(packs*it.packSize); packNote=`${packs} ${it.packUnit}`; orderQty=packs; orderUnit=it.packUnit; orderSize=+it.packSize; }
+  else if(qty>0) qty=soNice(it,qty);
   if(!forced && !(qty>0)) return null;
   return { it, book, open, use:U.perDay, days:U.days, daysLeft, qty, packNote, orderQty, orderUnit, orderSize, supplier:sup0, forced:!!forced };
 }
@@ -8028,49 +8029,109 @@ function supplierExtras(sup, inList){
     const r=smartOrderRow(it,false,sup,true); if(r && r.qty>0) out.push(r); }
   return out.sort((a,b)=>(a.daysLeft==null?99:a.daysLeft)-(b.daysLeft==null?99:b.daysLeft));
 }
+// ===== قايمة الطلب v2: كارت لكل مورد، كمية متقرّبة، ودوسة واحدة «ابعت واتساب» =====
+// أرقام سهلة: كراتين كاملة، والكيلو/الحبة متقرّبين لأرقام مدوّرة (مفيش 42.6 أو 237)
+function soNice(it,q){ q=+q||0; if(!(q>0)) return 0; const nom=nomPackOf(it); if(nom) return n2(Math.ceil(q/nom-1e-9)*nom);
+  const kg=/^(كيلو|كجم|kg|لتر|l)$/i.test(String(it.unit||'').trim());
+  const st = kg ? (q<5?0.5:q<20?1:q<100?5:10) : (q<20?1:q<100?5:q<1000?10:50);
+  return n2(Math.ceil(q/st-1e-9)*st); }
+// وحدة العرض: الكرتونة/العبوة لو موجودة، غير كده وحدة الصنف
+function soDU(it){ if(it.packSize>0&&it.packUnit) return {size:+it.packSize,unit:it.packUnit}; const nom=nomPackOf(it); if(nom) return {size:nom,unit:'كرتونة'}; return {size:1,unit:it.unit||''}; }
+function soIsDaily(sup){ const d=PR_CFG.daily||{}; return !!sup && (d[sup]===true || (d[sup]===undefined && supCycle(sup)===1)); }
+// الكمية «زي العادة»: الوسيط لآخر 7 طلبات للصنف ده
+function soUsual(itemId){ const L=(PURCHASE_REQUESTS||[]).filter(r=>r.itemId===itemId && r.status!=='rejected' && r.status!=='cancelled' && +r.qty>0).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,7).map(r=>+r.qty).sort((a,b)=>a-b);
+  return L.length ? L[Math.floor(L.length/2)] : 0; }
+function soSentToday(sup){ const T=today(); return (PURCHASE_REQUESTS||[]).filter(r=>(r.supplier||'')===sup && String(r.createdAt||'').slice(0,10)===T && r.status!=='rejected' && r.status!=='cancelled'); }
+// كل كروت الموردين: الطلبيات اليومية + الموردين اللي عندهم أصناف هتخلص
+function soCards(){
+  const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
+  const rows=smartOrderList(); const by=new Map(); const add=(sup,r)=>{ (by.get(sup)||by.set(sup,[]).get(sup)).push(r); };
+  rows.forEach(r=>add(r.supplier||'',r));
+  const T=today(), d0=new Date(T); d0.setDate(d0.getDate()-14); const from=ymdLocal(d0);
+  // الموردين اليوميين: كل الأصناف اللي بتتجاب منهم عادة
+  const dailySups=S.suppliers.filter(soIsDaily);
+  for(const sup of dailySups){ const have=new Set((by.get(sup)||[]).map(r=>r.it.id));
+    (by.get(sup)||[]).forEach(r=>{ if(SO.qty[r.it.id]!==undefined) return; const u=soUsual(r.it.id); if(u>0){ r.qty=soNice(r.it,u); r.usual=true; r.on=!SO.off[r.it.id]; } });
+    const recent=new Set((PURCHASE_REQUESTS||[]).filter(r=>r.supplier===sup && String(r.createdAt||'').slice(0,10)>=from).map(r=>r.itemId));
+    for(const it of S.items){ if(have.has(it.id) || isUntracked(it.id) || activeRecipeOf(it.id)) continue; if(lastSupplierOf(it.id)!==sup || !recent.has(it.id)) continue;
+      if(openOrderedQty(it.id)>0) continue;
+      const r=smartOrderRow(it,true,sup); if(!r) continue; r.usual=true; const u=soUsual(it.id); if(u>0) r.qty=soNice(it,u);
+      if(SO.qty[it.id]!==undefined) r.qty=+SO.qty[it.id]||0; r.on=!SO.off[it.id] && r.qty>0; add(sup,r); } }
+  const cards=[...by.entries()].map(([sup,list])=>{ list.sort((a,b)=>(a.daysLeft==null?99:a.daysLeft)-(b.daysLeft==null?99:b.daysLeft));
+    const on=list.filter(r=>r.on); return { sup, list, on, daily:soIsDaily(sup), val:on.reduce((t,r)=>t+r.qty*(+r.it.price||0),0),
+      urg:Math.min(...list.map(r=>r.daysLeft==null?99:r.daysLeft)) }; });
+  return cards.sort((a,b)=>(b.daily-a.daily) || (a.sup?0:1)-(b.sup?0:1) || a.urg-b.urg);
+}
 function smartOrderPanel(){
-  const C=prCfg(); const rows=smartOrderList(); const own=ROLE==='owner';
+  const C=prCfg(); const own=ROLE==='owner'; const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}}); SO.edit=SO.edit||{};
   const sups=S.suppliers.slice().sort((a,b)=>a.localeCompare(b,'ar'));
-  const on=rows.filter(r=>r.on); const nSup=new Set(on.map(r=>r.supplier||'')).size;
-  const val=on.reduce((t,r)=>t+r.qty*(+r.it.price||0),0);
-  let lastSup=null; const inList=new Set(rows.map(r=>r.it.id));
-  const extrasRow = sup => { if(!sup) return ''; const ex=supplierExtras(sup,inList); if(!ex.length) return '';
-    return `<tr><td colspan="6" style="background:#F6FAF4;padding:8px 10px"><div class="hint" style="margin-bottom:4px">➕ أصناف تانية من <b>${esc(sup)}</b> هتخلص قبل الطلب الجاي منه — اطلبها بالمرة:</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${ex.slice(0,12).map(x=>`<button class="btn sm" data-act="so-add-extra" data-id="${x.it.id}" data-s="${esc(sup)}" title="يكفي ${x.daysLeft==null?'-':fmt(x.daysLeft)+' يوم'}">➕ ${esc(x.it.name)} · ${fmt(x.qty)} ${esc(x.it.unit||'')} <span class="hint">(يكفي ${x.daysLeft==null?'—':fmt(x.daysLeft)+' يوم'})</span></button>`).join('')}${ex.length>12?`<span class="hint">+${ex.length-12}</span>`:''}</div></td></tr>`; };
-  const supHead = sup => `<tr class="catrow"><td colspan="6"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sup?esc(sup):'<span style="color:var(--red)">من غير مورد — اختار المورد</span>'}
-      ${sup?`<button class="btn sm" data-act="so-sup-add" data-s="${esc(sup)}" style="font-weight:600">➕ ضيف أصناف من ${esc(sup)}</button>`:''}
-      ${sup?`<span class="hint" style="font-weight:400">بنطلب منه كل ${own?`<input type="number" min="1" step="1" data-so-cyc="${esc(sup)}" value="${supCycle(sup)}" style="width:48px;text-align:center;padding:2px 4px">`:`<b>${supCycle(sup)}</b>`} يوم</span>`:''}</div></td></tr>`;
-  const body = rows.map((r,i)=>{ const changed=(r.supplier||'')!==lastSup; const head = changed ? (lastSup!==null?extrasRow(lastSup):'')+supHead(r.supplier||'') : ''; lastSup=r.supplier||'';
-    const dl = r.daysLeft==null ? '<span class="hint">—</span>' : `<b style="color:${r.daysLeft<1?'var(--red)':r.daysLeft<C.lead+1?'#B36B00':'var(--ink)'}">${r.daysLeft<1?'خلص تقريبًا':fmt(r.daysLeft)+' يوم'}</b>`;
-    return head+`<tr${r.on?'':' style="opacity:.55"'}>
-      <td><input type="checkbox" data-so-on="${r.it.id}" ${r.on?'checked':''}></td>
-      <td><div class="iname">${esc(r.it.name)}</div><div class="hint">الرصيد ${fmt(r.book)} ${esc(r.it.unit||'')}${r.open>0?` · مطلوب ولسه ما وصلش ${fmt(r.open)}`:''}${r.forced?' · مضاف بإيدك':''}</div></td>
-      <td class="n">${r.use>0?fmt(r.use)+' '+esc(r.it.unit||''):'<span class="hint">—</span>'}</td>
-      <td class="n">${dl}</td>
-      <td class="n" style="white-space:nowrap"><input type="number" step="any" min="0" data-so-qty="${r.it.id}" value="${r.qty}" style="width:80px;text-align:center"> ${esc(r.it.unit||'')}${r.it.packSize>0&&r.it.packUnit&&r.qty>0?`<div class="hint">= ${fmt(n2(r.qty/r.it.packSize))} ${esc(r.it.packUnit)}</div>`:''}</td>
-      <td><select data-so-sup="${r.it.id}" style="max-width:150px"><option value="">— المورد —</option>${sups.map(x=>`<option${x===r.supplier?' selected':''}>${esc(x)}</option>`).join('')}</select></td></tr>`; }).join('') + (lastSup?extrasRow(lastSup):'');
-  return `<div class="panel" style="border:2px solid var(--brand)">
-    <h2>🛒 قايمة الطلب <em>${rows.length}</em></h2>
+  const cards=soCards(); const inList=new Set(cards.flatMap(c=>c.list.map(r=>r.it.id)));
+  const sentT=[...new Set((PURCHASE_REQUESTS||[]).filter(r=>String(r.createdAt||'').slice(0,10)===today() && r.supplier && r.status!=='rejected').map(r=>r.supplier))].filter(sp=>!cards.some(c=>c.sup===sp));
+  const needAppr=(val)=>!own && (C.approve==='all' || (C.approve==='above' && val>C.above));
+  const rowHtml=(r,c)=>{ const it=r.it, U=soDU(it), shown=U.size>1?n2(r.qty/U.size):r.qty;
+    const dl=r.daysLeft==null?'':(r.daysLeft<1?'<b style="color:var(--red)">خلص تقريبًا</b>':`يكفي ${fmt(r.daysLeft)} يوم`);
+    return `<div class="so-row${r.on?'':' off'}">
+      <div class="so-nm"><b>${esc(it.name)}</b><div class="hint">الرصيد ${fmt(r.book)} ${esc(it.unit||'')}${dl?' · '+dl:''}${r.open>0?` · جاي ${fmt(r.open)}`:''}${r.usual?' · زي العادة':''}</div></div>
+      ${SO.edit[c.sup]?`<select data-so-sup="${it.id}" style="max-width:130px;font-size:12.5px"><option value="">— المورد —</option>${sups.map(x=>`<option${x===r.supplier?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+      <div class="so-q"><button class="btn sm" data-act="so-step" data-id="${it.id}" data-v="-1" ${r.on?'':'disabled'}>−</button>
+        <input type="number" step="any" min="0" inputmode="decimal" data-so-qd="${it.id}" data-size="${U.size}" value="${r.on?shown:''}" placeholder="0">
+        <button class="btn sm" data-act="so-step" data-id="${it.id}" data-v="1">+</button>
+        <span class="so-u">${esc(U.unit)}</span></div>
+      ${r.on?`<button class="btn sm ghost" data-act="so-skip" data-id="${it.id}" title="مش هنطلبه المرة دي">✕</button>`:`<button class="btn sm ghost" data-act="so-unskip" data-id="${it.id}" title="رجّعه">↺</button>`}
+    </div>`; };
+  const cardHtml=c=>{ const ex=c.sup?supplierExtras(c.sup,inList).slice(0,8):[]; const appr=needAppr(c.val); const phone=c.sup&&SUPPLIER_PHONES[c.sup];
+    return `<div class="so-card${c.daily?' daily':''}">
+      <div class="so-hd"><div><b style="font-size:16px">${c.sup?esc(c.sup):'<span style="color:var(--red)">من غير مورد — دوس ⚙ واختار المورد</span>'}</b>
+        ${c.daily?'<span class="chip" style="background:#E8F3E0;color:#2E6B1F">🔁 يومي</span>':''}
+        <div class="hint">${c.on.length} صنف · حوالي ${fmt(n2(c.val))} د.إ</div></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button class="btn sm ghost" data-act="so-edit" data-s="${esc(c.sup)}" title="إعدادات">⚙</button>
+          ${c.sup?`<button class="btn ${appr?'':'g'}" data-act="so-send" data-s="${esc(c.sup)}" ${c.on.length?'':'disabled'} style="font-weight:700">${appr?'📨 ابعت للموافقة':`📲 ابعت ${phone==='group'?'للجروب':'واتساب'}`}</button>`:''}
+        </div></div>
+      ${SO.edit[c.sup]&&c.sup?`<div class="so-set">بنطلب منه كل ${own?`<input type="number" min="1" step="1" data-so-cyc="${esc(c.sup)}" value="${supCycle(c.sup)}" style="width:46px;text-align:center">`:`<b>${supCycle(c.sup)}</b>`} يوم
+        · <label><input type="checkbox" data-so-daily="${esc(c.sup)}" ${c.daily?'checked':''} ${own?'':'disabled'}> طلبية يومية ثابتة</label>
+        · <button class="btn sm" data-act="so-sup-add" data-s="${esc(c.sup)}">➕ ضيف أصناف</button>
+        · <button class="btn sm" data-act="so-make" data-s="${esc(c.sup)}" ${c.on.length?'':'disabled'}>اعمل الطلب من غير واتساب</button></div>`:''}
+      <div class="so-body">${c.list.map(r=>rowHtml(r,c)).join('')}</div>
+      ${ex.length?`<div class="so-ex"><span class="hint">بالمرة؟ هيخلصوا قبل الطلب الجاي:</span> ${ex.map(x=>`<button class="btn sm" data-act="so-add-extra" data-id="${x.it.id}" data-s="${esc(c.sup)}">➕ ${esc(x.it.name)}</button>`).join(' ')}</div>`:''}
+    </div>`; };
+  return `<style>
+    .so-card{border:1.5px solid var(--line,#ddd);border-radius:12px;margin:0 0 12px;background:#fff;overflow:hidden}
+    .so-card.daily{border-color:#9CC98A}
+    .so-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:#FBF6F3;flex-wrap:wrap}
+    .so-card.daily .so-hd{background:#F2F8EE}
+    .so-set{padding:8px 12px;background:#FFFBEA;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .so-row{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid #f0ebe8}
+    .so-row.off{opacity:.5}
+    .so-nm{flex:1;min-width:0}.so-nm b{font-size:14.5px}
+    .so-q{display:flex;align-items:center;gap:4px;white-space:nowrap}
+    .so-q input{width:64px;text-align:center;font-weight:700;font-size:15px;padding:4px}
+    .so-u{font-size:12.5px;color:#555;min-width:44px}
+    .so-ex{padding:8px 12px;border-top:1px dashed #ddd;background:#F9FBF7;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    @media (max-width:560px){ .so-row{flex-wrap:wrap} .so-nm{flex-basis:100%} }
+  </style>
+  <div class="panel" style="border:2px solid var(--brand)">
+    <h2>🛒 قايمة الطلب <em>${cards.reduce((t,c)=>t+c.on.length,0)}</em></h2>
     <div class="pad" style="padding-top:0">
-      <div class="hint" style="line-height:1.9;margin-bottom:8px">البرنامج بيحسب كل صنف بيتصرف منه كام في اليوم، وبيقترح يتطلب لو اللي فاضل (مع اللي مطلوب ولسه ما وصلش) مش هيكفي لحد ما الطلب يوصل. الكمية المقترحة تكفي
-        ${own?`<input type="number" min="1" step="1" id="so-cover" value="${C.cover}" style="width:52px;text-align:center">`:`<b>${C.cover}</b>`} يوم، والمورد بيورّد خلال ${own?`<input type="number" min="0" step="1" id="so-lead" value="${C.lead}" style="width:52px;text-align:center">`:`<b>${C.lead}</b>`} يوم. عدّل أي كمية أو مورد، وشيل العلامة من اللي مش عايزه.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><div style="flex:1;min-width:220px"><label class="f">ضيف صنف مش في القايمة</label>${itemPickerHtml('so-add','اكتب جزء من اسم الصنف…')}</div></div>
-      ${rows.length?`<div class="tblwrap" style="max-height:none"><table class="gridcols"><thead><tr><th style="width:30px"></th><th>الصنف</th><th class="n">بيتصرف في اليوم</th><th class="n">يكفي</th><th class="n">هنطلب</th><th>المورد</th></tr></thead><tbody>${body}</tbody></table></div>`
-        :`<div class="empty">✅ كل الأصناف مكفية لحد الطلب الجاي — مفيش حاجة محتاجة تتطلب دلوقتي. لو عايز تطلب صنف، ضيفه من فوق.</div>`}
-      ${on.length?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
-        <button class="btn p" data-act="so-order">📤 اطلب ${on.length} صنف (${nSup} مورد)</button>
-        <span class="hint">القيمة التقريبية ${fmt(n2(val))} د.إ${C.approve==='all'&&!own?' · هيستنى موافقة صاحب النظام':C.approve==='above'&&!own?` · الطلب اللي فوق ${fmt(C.above)} د.إ هيستنى موافقة صاحب النظام`:' · هيبقى جاهز يتبعت للمورد على طول'}</span></div>`:''}
-      ${own?`<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">⚙ موافقة صاحب النظام على طلبات المسؤول</summary>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13.5px">
-          <label><input type="radio" name="so-appr" value="none" ${C.approve==='none'?'checked':''}> مش مطلوبة — الطلب يتبعت على طول</label>
-          <label><input type="radio" name="so-appr" value="above" ${C.approve==='above'?'checked':''}> مطلوبة لو طلب المورد فوق <input type="number" min="0" id="so-above" value="${C.above||1000}" style="width:80px"> د.إ</label>
-          <label><input type="radio" name="so-appr" value="all" ${C.approve==='all'?'checked':''}> مطلوبة لكل طلب</label></div></details>`:''}
+      <div class="hint" style="margin-bottom:10px;line-height:1.8">كارت لكل مورد بالكميات المقترحة (متقرّبة للكرتونة). راجع الأرقام، و<b>دوس «ابعت واتساب»</b> — الطلب بيتعمل ويتبعت للمورد في دوسة واحدة.</div>
+      ${sentT.length?`<div style="margin-bottom:10px;font-size:13.5px;color:#2E6B1F">✓ اتبعت النهارده لـ: ${sentT.map(esc).join('، ')}</div>`:''}
+      ${cards.length?cards.map(cardHtml).join(''):`<div class="empty">✅ كل الأصناف مكفية لحد الطلب الجاي — مفيش حاجة محتاجة تتطلب دلوقتي.</div>`}
+      <details style="margin-top:4px"><summary class="hint" style="cursor:pointer">➕ ضيف صنف مش في القايمة · ⚙ إعدادات الحساب</summary>
+        <div style="margin-top:8px">${itemPickerHtml('so-add','اكتب جزء من اسم الصنف…')}</div>
+        <div class="hint" style="margin-top:8px">الكمية بتكفي ${own?`<input type="number" min="1" step="1" id="so-cover" value="${C.cover}" style="width:52px;text-align:center">`:`<b>${C.cover}</b>`} يوم، والمورد بيورّد خلال ${own?`<input type="number" min="0" step="1" id="so-lead" value="${C.lead}" style="width:52px;text-align:center">`:`<b>${C.lead}</b>`} يوم.</div>
+        ${own?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13.5px"><span class="hint">موافقة صاحب النظام على طلبات المسؤول:</span>
+          <label><input type="radio" name="so-appr" value="none" ${C.approve==='none'?'checked':''}> مش مطلوبة</label>
+          <label><input type="radio" name="so-appr" value="above" ${C.approve==='above'?'checked':''}> لو الطلب فوق <input type="number" min="0" id="so-above" value="${C.above||1000}" style="width:80px"> د.إ</label>
+          <label><input type="radio" name="so-appr" value="all" ${C.approve==='all'?'checked':''}> لكل طلب</label></div>`:''}
+      </details>
     </div></div>`;
 }
 function smartOrderBind(){
   const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
   document.querySelectorAll('[data-so-on]').forEach(x=>x.onchange=()=>{ if(x.checked) delete SO.off[x.dataset.soOn]; else SO.off[x.dataset.soOn]=1; render(); });
   document.querySelectorAll('[data-so-qty]').forEach(x=>x.onchange=()=>{ SO.qty[x.dataset.soQty]=x.value; if(+x.value>0) delete SO.off[x.dataset.soQty]; render(); });
+  document.querySelectorAll('[data-so-qd]').forEach(x=>x.onchange=()=>{ const id=x.dataset.soQd, v=+x.value||0; SO.qty[id]=String(n2(v*(+x.dataset.size||1))); if(v>0) delete SO.off[id]; else SO.off[id]=1; render(); });
+  document.querySelectorAll('[data-so-daily]').forEach(x=>x.onchange=()=>{ PR_CFG={...PR_CFG, daily:{...(PR_CFG.daily||{}), [x.dataset.soDaily]:x.checked}}; savePurchaseRequests().then(render); });
   document.querySelectorAll('[data-so-sup]').forEach(x=>x.onchange=()=>{ SO.sup[x.dataset.soSup]=x.value; render(); });
   const sv=async(k,v)=>{ PR_CFG={...PR_CFG,[k]:v}; await savePurchaseRequests(); render(); };
   const c=$('#so-cover'); if(c) c.onchange=()=>{ const v=Math.max(1,Math.round(+c.value||3)); sv('cover',v); };
@@ -9593,7 +9654,7 @@ function bind(){
     KO.cfg.brands=KO.cfg.brands||{}; if(sel.value) KO.cfg.brands[sel.dataset.kobrand]=sel.value; else delete KO.cfg.brands[sel.dataset.kobrand];
     try{ await koSaveCfg(KO.cfg); toast('اتحفظ براند الفرع'); }catch(e){ toast('حصل خطأ: '+e.message,1); } render(); });
   { const sp=document.getElementById('sup-period'); if(sp) sp.onchange=()=>{ SUP_PERIOD=sp.value; supOpen=null; render(); }; }
-  if(document.getElementById('so-add') || document.querySelector('[data-so-on]')) smartOrderBind();
+  if(document.getElementById('so-add') || document.querySelector('[data-so-on]') || document.querySelector('[data-so-qd]')) smartOrderBind();
   if(document.getElementById('pr-item')) bindItemPicker('pr-item',(it,typed)=>{
       prFillUnits(it); const sp=document.getElementById('pr-sup');
       if(it && sp && !sp.value){ const ls=lastSupplierOf(it.id); if(ls) sp.value=ls; }
@@ -13726,6 +13787,27 @@ async function _act(a,d){
     ui.modal=null; ui.soAdd=null; toast(`اتضاف ${n} صنف لطلب ${P.sup}`); return render(); }
   if(a==='so-add-extra'){ const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}}); const r=smartOrderRow(item(d.id),true,d.s); if(!r) return;
     if(!SO.extra.includes(d.id)) SO.extra.push(d.id); SO.sup[d.id]=d.s; SO.qty[d.id]=String(r.qty); delete SO.off[d.id]; return render(); }
+  if(a==='so-step'||a==='so-skip'||a==='so-unskip'||a==='so-edit'){ const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
+    if(a==='so-edit'){ SO.edit=SO.edit||{}; SO.edit[d.s]=!SO.edit[d.s]; return render(); }
+    const id=d.id, it=item(id); if(!it) return; const row=soCards().flatMap(c=>c.list).find(r=>r.it.id===id);
+    if(a==='so-skip'){ SO.off[id]=1; return render(); }
+    if(a==='so-unskip'){ delete SO.off[id]; if(row && !(row.qty>0)){ const U=soDU(it); SO.qty[id]=String(U.size); } return render(); }
+    const U=soDU(it); const st=U.size>1?U.size:(/^(كيلو|كجم|kg|لتر|l)$/i.test(String(it.unit||'').trim())?(row&&row.qty>=100?10:row&&row.qty>=20?5:1):(row&&row.qty>=1000?50:row&&row.qty>=100?10:1));
+    const cur=row&&row.on?row.qty:0; const v=Math.max(0,n2(cur+(+d.v)*st)); SO.qty[id]=String(v); if(v>0) delete SO.off[id]; else SO.off[id]=1; return render(); }
+  if(a==='so-send'||a==='so-make'){
+    if(PR_BUSY) return toast('لسه بيتحفظ — استنى ثانية',1);
+    const c=soCards().find(x=>x.sup===d.s); const rows=c?c.on.filter(r=>r.qty>0):[]; if(!rows.length) return toast('مفيش أصناف بكمية في الكارت ده',1);
+    const C=prCfg(), own=ROLE==='owner', at=new Date().toISOString(), by=own?'صاحب النظام':'مدير المصنع';
+    const nd0=new Date(); nd0.setDate(nd0.getDate()+Math.max(0,C.lead)); const needDate=ymdLocal(nd0);
+    const gid=uid('pg'); const val=rows.reduce((t,r)=>t+r.qty*(+r.it.price||0),0); const needAppr=!own && (C.approve==='all' || (C.approve==='above' && val>C.above));
+    const reqs=rows.map(r=>{ const pk=r.it.packSize>0 && r.it.packUnit && Math.abs(r.qty/r.it.packSize-Math.round(r.qty/r.it.packSize))<1e-6;
+      return { id:uid('pr'), groupId:gid, itemId:r.it.id, itemName:r.it.name, unit:r.it.unit, qty:n2(r.qty), ...(pk?{orderQty:Math.round(r.qty/r.it.packSize), orderUnit:r.it.packUnit, orderSize:+r.it.packSize}:{}),
+        supplier:d.s, note:'', needDate, status:needAppr?'pending':'approved', ...(needAppr?{}:{decidedAt:at}), requestedBy:by, createdAt:at }; });
+    PURCHASE_REQUESTS.push(...reqs); const SO=ui.so; rows.forEach(r=>{ delete SO.qty[r.it.id]; delete SO.off[r.it.id]; SO.extra=SO.extra.filter(x=>x!==r.it.id); });
+    if(a==='so-send' && !needAppr){ prWaOpen(gid); return; } // بيفتح الواتساب على طول وبيحفظ
+    PR_BUSY=true; const ok=await savePurchaseRequests(); PR_BUSY=false;
+    if(!ok){ PURCHASE_REQUESTS.splice(-reqs.length); return toast('حصل خطأ أثناء الحفظ، حاول تاني',1); }
+    toast(needAppr?`طلب ${d.s} مستني موافقة صاحب النظام`:`اتعمل طلب ${d.s} — ابعته من «طلبات جاهزة تتبعت»`); return render(); }
   if(a==='so-order'){
     if(PR_BUSY) return toast('لسه بيتحفظ — استنى ثانية',1);
     const rows=smartOrderList().filter(r=>r.on && r.qty>0);
