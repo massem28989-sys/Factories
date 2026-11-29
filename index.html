@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '29-11 · 14:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '29-11 · 14:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8121,7 +8121,15 @@ function smartOrderPanel(){
         · <button class="btn sm" data-act="so-sup-add" data-s="${esc(c.sup)}">➕ ضيف أصناف</button>
         · <button class="btn sm" data-act="so-make" data-s="${esc(c.sup)}" ${c.on.length?'':'disabled'}>اعمل الطلب من غير واتساب</button></div>`:''}
       <div class="so-body">${c.list.map(r=>rowHtml(r,c)).join('')}</div>
-      ${ex.length?`<div class="so-ex"><span class="hint">بالمرة؟ هيخلصوا قبل الطلب الجاي:</span> ${ex.map(x=>`<button class="btn sm" data-act="so-add-extra" data-id="${x.it.id}" data-s="${esc(c.sup)}">➕ ${esc(x.it.name)}</button>`).join(' ')}</div>`:''}
+      ${c.sup?(()=>{ const have=new Set(c.list.map(r=>r.it.id));
+        const rest=S.items.filter(it=>!have.has(it.id) && !isUntracked(it.id) && !activeRecipeOf(it.id) && lastSupplierOf(it.id)===c.sup)
+          .map(it=>{ const U=itemDailyUse(it.id).perDay, b=n2(calc(it).book), op=openOrderedQty(it.id); return {it,b,op,dl:U>0?n2(Math.max(0,b+op)/U):null}; })
+          .sort((a,b)=>(a.dl==null?999:a.dl)-(b.dl==null?999:b.dl) || a.it.name.localeCompare(b.it.name,'ar'));
+        if(!rest.length) return '';
+        return `<div class="so-rest-h">باقي أصناف ${esc(c.sup)} <span class="hint">(${rest.length}) — رصيدها كفاية دلوقتي. اكتب كمية قدام أي صنف عايز تطلبه بالمرة</span></div>
+          <div class="so-body so-rest">${rest.map(x=>{ const U=soDU(x.it); return `<div class="so-row">
+            <div class="so-nm"><b>${esc(x.it.name)}</b><div class="hint">الرصيد ${fmt(x.b)} ${esc(x.it.unit||'')}${x.dl!=null?` · يكفي ${fmt(x.dl)} يوم`:' · مش بيتصرف'}${x.op>0?` · جاي ${fmt(x.op)}`:''}</div></div>
+            <div class="so-q"><input type="number" step="any" min="0" inputmode="decimal" data-so-qd="${x.it.id}" data-size="${U.size}" data-sup="${esc(c.sup)}" value="" placeholder="0"><span class="so-u">${esc(U.unit)}</span></div></div>`; }).join('')}</div>`; })():''}
     </div>`; };
   return `<style>
     .so-card{border:1.5px solid var(--line,#ddd);border-radius:12px;margin:0 0 12px;background:#fff;overflow:hidden}
@@ -8145,6 +8153,8 @@ function smartOrderPanel(){
     .so-sb.on .so-sbc{background:rgba(255,255,255,.2)}
     .so-dot{width:8px;height:8px;border-radius:50%;background:#D32F2F;display:inline-block}
     .so-main .so-card{margin:0}
+    .so-rest-h{padding:10px 12px 6px;border-top:2px solid #eee;background:#FAFAFA;font-weight:700;font-size:13.5px}
+    .so-rest .so-row{background:#FAFAFA}.so-rest .so-nm b{font-weight:500}
     @media (max-width:760px){ .so-split{grid-template-columns:1fr} .so-side{flex-direction:row;overflow-x:auto;position:static;padding-bottom:4px} .so-sb{flex:0 0 auto} }
     @media (max-width:560px){ .so-row{flex-wrap:wrap} .so-nm{flex-basis:100%} }
   </style>
@@ -8171,7 +8181,9 @@ function smartOrderBind(){
   const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
   document.querySelectorAll('[data-so-on]').forEach(x=>x.onchange=()=>{ if(x.checked) delete SO.off[x.dataset.soOn]; else SO.off[x.dataset.soOn]=1; render(); });
   document.querySelectorAll('[data-so-qty]').forEach(x=>x.onchange=()=>{ SO.qty[x.dataset.soQty]=x.value; if(+x.value>0) delete SO.off[x.dataset.soQty]; render(); });
-  document.querySelectorAll('[data-so-qd]').forEach(x=>x.onchange=()=>{ const id=x.dataset.soQd, v=+x.value||0; SO.qty[id]=String(n2(v*(+x.dataset.size||1))); if(v>0) delete SO.off[id]; else SO.off[id]=1; render(); });
+  document.querySelectorAll('[data-so-qd]').forEach(x=>x.onchange=()=>{ const id=x.dataset.soQd, v=+x.value||0; SO.qty[id]=String(n2(v*(+x.dataset.size||1)));
+    if(x.dataset.sup!==undefined && v>0){ if(!SO.extra.includes(id)) SO.extra.push(id); SO.sup[id]=x.dataset.sup; }
+    if(v>0) delete SO.off[id]; else SO.off[id]=1; render(); });
   document.querySelectorAll('[data-so-daily]').forEach(x=>x.onchange=()=>{ PR_CFG={...PR_CFG, daily:{...(PR_CFG.daily||{}), [x.dataset.soDaily]:x.checked}}; savePurchaseRequests().then(render); });
   document.querySelectorAll('[data-so-sup]').forEach(x=>x.onchange=()=>{ SO.sup[x.dataset.soSup]=x.value; render(); });
   const sv=async(k,v)=>{ PR_CFG={...PR_CFG,[k]:v}; await savePurchaseRequests(); render(); };
