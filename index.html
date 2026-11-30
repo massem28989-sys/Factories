@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '30-11 · 19:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '30-11 · 19:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3673,6 +3673,20 @@ function koPrintWin(title,body){ const w=window.open('','_blank'); if(!w) return
     .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:28px;font-size:13px}.sig div{border-top:1px solid #111;padding-top:6px;text-align:center}
     @media print{.np{display:none}body{margin:10mm}}</style></head><body><div class="np" style="margin-bottom:10px"><button onclick="print()" style="padding:8px 16px;font-size:15px">🖨️ طباعة</button></div>${body}</body></html>`); w.document.close(); }
 // 📊 شيت الإجمالي (Excel): صفوف = الأصناف، أعمدة = الفروع، + الإجمالي. لطلبيات يوم تسليم واحد.
+function koSumPrint(day){ const brandOf=o=>o.brand||((KO.cfg.brands||{})[o.branch])||'';
+  const L=KO.list.filter(o=>o.status!=='cancelled' && String(o.needDate||'')===day && (!KO.brand||brandOf(o)===KO.brand));
+  if(!L.length) return toast(`مفيش طلبيات تسليم ${day}`,1);
+  const brs=[...new Set(L.map(o=>o.branch))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const fld=o=>o.status==='new'?'qty':'sent'; // الجديدة = المطلوب، اللي اتبعتت = اللي اتبعت فعلًا
+  const T={}; L.forEach(o=>o.lines.forEach(l=>{ const k=l.itemId+'|'+(l.unit||''); const t=T[k]=T[k]||{name:l.name,unit:l.unit||'',by:{},tot:0}; const q=+(l[fld(o)]??l.qty)||0; if(!q) return; t.by[o.branch]=(t.by[o.branch]||0)+q; t.tot+=q; }));
+  const rows=Object.values(T).filter(r=>r.tot>0).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const D=new Date(day+'T00:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'});
+  const fs=brs.length>8?11:brs.length>5?12.5:14;
+  koPrintWin('شيت الإجمالي '+day,`<style>@page{size:A4 ${brs.length>4?'landscape':'portrait'};margin:9mm} table.sum{font-size:${fs}px} table.sum td.n,table.sum th.n{text-align:center;white-space:nowrap} table.sum td.t{font-weight:700;background:#f3f3f3} table.sum th.b{writing-mode:${brs.length>10?'vertical-rl':'horizontal-tb'}}</style>
+    <h1>شيت الإجمالي — طلبيات الفروع</h1><div class="s">تسليم ${esc(D)} · ${L.length} طلبية · ${brs.length} فرع · ${rows.length} صنف${KO.brand?` · ${esc((koBrand(KO.brand)||{}).name||'')}`:''}${L.some(o=>o.status!=='new')?' · (اللي اتبعت بالكمية اللي اتبعتت)':''}</div>
+    <table class="sum"><thead><tr><th style="width:26px">✓</th><th>الصنف</th><th class="n">الوحدة</th><th class="n">الإجمالي</th>${brs.map(b=>`<th class="n b">${esc(b)}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r=>`<tr><td></td><td><b>${esc(r.name)}</b></td><td class="n">${esc(r.unit)}</td><td class="n t">${fmtP(n2(r.tot))}</td>${brs.map(b=>`<td class="n">${r.by[b]?fmtP(n2(r.by[b])):''}</td>`).join('')}</tr>`).join('')}
+    </tbody></table>`); }
 function koSumXlsx(day){ if(!window.XLSX) return toast('مكتبة Excel لسه ما اتحمّلتش — جرّب تاني بعد ثواني',1);
   const brandOf=o=>o.brand||((KO.cfg.brands||{})[o.branch])||'';
   const L=KO.list.filter(o=>o.status!=='cancelled' && String(o.needDate||'')===day && (!KO.brand||brandOf(o)===KO.brand));
@@ -3805,7 +3819,7 @@ function viewKOrders(){
   ${(()=>{ const W=koLastWindowDate(); const pinned=Object.keys(KO.cfg.pins||{}).filter(b=>!koIsTestBranch(b)).filter(b=>!KO.brand||((KO.cfg.brands||{})[b]||'')===KO.brand);
      const did=new Set(KO.list.filter(o=>o.status!=='cancelled'&&koInWindow(o,W)).map(o=>o.branch)); const miss=pinned.filter(b=>!did.has(b)).sort((a,b)=>a.localeCompare(b,'ar'));
      return pinned.length?`<div class="panel"><h2>طلبيات ليلة ${W.slice(8,10)}/${W.slice(5,7)} <em>${did.size} من ${pinned.length} فرع</em></h2><div class="pad">${miss.length?`<div class="hint" style="margin-bottom:6px">ما طلبوش (من 10 لـ 12 بالليل):</div><div style="display:flex;flex-wrap:wrap;gap:6px">${miss.map(b=>`<span class="chip r">${esc(b)}</span>`).join('')}</div>`:'<span class="chip g">✓ كل الفروع طلبت</span>'}</div></div>`:''; })()}
-  <div class="panel"><h2>طلبيات جديدة <em>${fresh.length}</em>${brandFilter}<button class="btn sm" data-act="ko-manual" title="طلب طارئ أو فرع نسي يطلب">📞 + طلبية لفرع</button>${fresh.length?`<button class="btn sm p" data-act="ko-pick" style="${bl.length?'':'margin-inline-start:auto'}">🖨️ ورقة التجهيز</button><button class="btn sm" data-act="ko-slips">🖨️ أذونات الفروع (كل فرع صفحة)</button>`:''}<button class="btn sm g" data-act="ko-sum" title="Excel: كل صنف × كل فرع + الإجمالي">📊 شيت الإجمالي</button><button class="btn sm" data-act="ko-refresh" style="${bl.length||fresh.length?'':'margin-inline-start:auto'}">تحديث</button></h2>
+  <div class="panel"><h2>طلبيات جديدة <em>${fresh.length}</em>${brandFilter}<button class="btn sm" data-act="ko-manual" title="طلب طارئ أو فرع نسي يطلب">📞 + طلبية لفرع</button>${fresh.length?`<button class="btn sm p" data-act="ko-pick" style="${bl.length?'':'margin-inline-start:auto'}">🖨️ ورقة التجهيز</button><button class="btn sm" data-act="ko-slips">🖨️ أذونات الفروع (كل فرع صفحة)</button>`:''}<button class="btn sm g" data-act="ko-sum" title="كل صنف × كل فرع + الإجمالي">🖨️ شيت الإجمالي</button><button class="btn sm" data-act="ko-refresh" style="${bl.length||fresh.length?'':'margin-inline-start:auto'}">تحديث</button></h2>
     ${fresh.length?fresh.slice().reverse().map(o=>orderCard(o,'new')).join(''):'<div class="empty">مفيش طلبيات جديدة</div>'}</div>
   ${stale.length?`<details class="panel" style="padding:0"><summary style="cursor:pointer;padding:14px 18px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap">⏳ طلبيات فات يوم توصيلها ومتصرفتش <span class="chip a">${stale.length}</span><span class="hint" style="font-weight:400">— لو اتبعتت فعلًا افتحها ودوس «جهزت واتبعتت»، ولو لأ الغيها</span>${isOwner?`<button class="btn sm danger" data-act="ko-stale-cancel" style="margin-inline-start:auto">إلغاء الكل</button>`:''}</summary>
     ${stale.map(o=>orderCard(o,'new')).join('')}</details>`:''}
@@ -3913,8 +3927,14 @@ async function koAct(a,d){
     return render();
   }
   if(a==='ko-unpin'){ if(!confirm(`قفل دخول فرع "${d.b}"؟ مش هيقدر يطلب لحد ما تعمله باسورد جديد.`)) return; delete KO.cfg.pins[d.b]; await koSaveCfg(KO.cfg); return render(); }
-  if(a==='ko-sum'){ const fr=KO.list.filter(o=>o.status==='new'&&!koIsStale(o)); const def=(fr[0]&&fr[0].needDate)||today();
-    const day=prompt('شيت الإجمالي لطلبيات يوم تسليم (yyyy-mm-dd):',def); if(!day) return; return koSumXlsx(day.trim()); }
+  if(a==='ko-sum'){ const days=[...new Set(KO.list.filter(o=>o.status!=='cancelled'&&o.needDate).map(o=>o.needDate))].sort().reverse().slice(0,8);
+    if(!days.length) return toast('مفيش طلبيات',1);
+    ui.modal=`<div class="modal" data-close="1"><div class="box" style="max-width:520px"><h3>🖨️ شيت الإجمالي — كل صنف × كل فرع</h3><div class="pad">
+      <div class="hint" style="margin-bottom:10px">اختار يوم التسليم:</div>
+      ${days.map(dd=>{ const n=KO.list.filter(o=>o.status!=='cancelled'&&o.needDate===dd).length; return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b style="flex:1">${esc(dd)} <span class="hint">(${n} طلبية)</span></b><button class="btn p" data-act="ko-sum-print" data-d="${esc(dd)}">🖨️ اطبع</button><button class="btn sm" data-act="ko-sum-xlsx" data-d="${esc(dd)}">Excel</button></div>`; }).join('')}
+    </div><div class="foot"><button class="btn" data-close="1">قفل</button></div></div></div>`; return render(); }
+  if(a==='ko-sum-print'){ return koSumPrint(d.d); }
+  if(a==='ko-sum-xlsx'){ return koSumXlsx(d.d); }
   if(a==='ko-pick'){ const brandOfOrder=o=>o.brand||((KO.cfg.brands||{})[o.branch])||''; const L=(KO.brand?KO.list.filter(o=>brandOfOrder(o)===KO.brand):KO.list).filter(o=>o.status==='new'&&!koIsStale(o)); if(!L.length) return toast('مفيش طلبيات جديدة',1); return koPickSheet(L); }
   if(a==='ko-diff'){ const o=KO.list.find(x=>x.id===d.id); if(!o||!koDiffOpen(o)) return;
     const L=[]; let miss=0;
