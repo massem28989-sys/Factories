@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '29-11 · 14:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '30-11 · 13:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -4790,6 +4790,56 @@ function recipeReportModal(){
     <div class="foot"><button class="btn ${pending.length?'':'p'}" data-act="rr-close">${pending.length?`قفل (فاضل ${pending.length})`:'تمام'}</button></div>
   </div></div>`;
 }
+// ===== 🔁 تحويل وحدة صنف (مثلًا فروج كامل: كيلو ← حبة) =====
+// بيحوّل كل حاجة مرة واحدة: رصيد أول المدة، السعر، حركات وجرد الشهر الحالي، والوصفات اللي الصنف داخل فيها أو طالع منها.
+// القيمة بالفلوس ما بتتغيرش (الكمية ÷ المعامل، السعر × المعامل).
+function ucState(){ return ui.uc||(ui.uc={id:'',unit:'حبة',f:'',cnt:''}); }
+function ucCalc(){ const U=ucState(); const it=item(U.id); if(!it) return null; const book=n2(calc(it).book);
+  let f=+U.f||0; if(+U.cnt>0 && book>0) f=book/(+U.cnt); if(!(f>0)) return {it,book};
+  const rIn=S.recipes.filter(r=>(r.lines||[]).some(l=>l.itemId===it.id)), rOut=S.recipes.filter(r=>r.outItemId===it.id);
+  const mv=S.moves.filter(m=>m.itemId===it.id).length;
+  return {it,book,f,rIn,rOut,mv,newOpen:n2((+it.opening||0)/f),newBook:n2(book/f),newPrice:+((+it.price||0)*f).toFixed(4)}; }
+function ucModal(){ const U=ucState(), c=ucCalc();
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:640px"><h3>🔁 تحويل وحدة صنف</h3><div class="pad" style="line-height:1.8">
+    <div class="hint" style="margin-bottom:10px">الأحسن تعمله <b>أول يوم في الشهر قبل أي حركة</b>، بعد جرد آخر الشهر. القيمة بالفلوس ما بتتغيرش — الكمية بتتقسم والسعر بيتضرب في نفس الرقم.</div>
+    <label class="f">الصنف</label>
+    <select id="uc-item" style="width:100%"><option value="">— اختار —</option>${S.items.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(i=>`<option value="${i.id}" ${i.id===U.id?'selected':''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
+    ${c?`<div class="grid" style="margin-top:10px">
+      <div><label class="f">الوحدة الجديدة</label><input id="uc-unit" value="${esc(U.unit)}" style="width:100%"></div>
+      <div><label class="f">عدد ${esc(U.unit||'الحبات')} في الرصيد دلوقتي <span class="hint">(من الجرد)</span></label><input id="uc-cnt" type="number" step="any" value="${esc(U.cnt)}" placeholder="مثلًا 300" style="width:100%"><div class="hint">الرصيد الحالي ${fmt(c.book)} ${esc(c.it.unit)}</div></div>
+      <div><label class="f">أو: 1 ${esc(U.unit||'')} = كام ${esc(c.it.unit)}؟</label><input id="uc-f" type="number" step="any" value="${esc(U.f)}" placeholder="مثلًا 1.147" style="width:100%" ${+U.cnt>0?'disabled':''}></div>
+    </div>
+    ${c.f?`<div style="background:#F4FAF4;border:1px solid #BFDABF;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px">
+      <div>المعامل: <b>1 ${esc(U.unit)} = ${fmt(+c.f.toFixed(4))} ${esc(c.it.unit)}</b></div>
+      <div>الرصيد: ${fmt(c.book)} ${esc(c.it.unit)} ← <b>${fmt(c.newBook)} ${esc(U.unit)}</b> · أول المدة ${fmt(+c.it.opening||0)} ← <b>${fmt(c.newOpen)}</b></div>
+      <div>السعر: ${fmt(+c.it.price||0)} للـ${esc(c.it.unit)} ← <b>${fmt(c.newPrice)} للـ${esc(U.unit)}</b></div>
+      <div>حركات الشهر اللي هتتحوّل: <b>${c.mv}</b>${c.mv?' <span style="color:#B36B00">(كان الأحسن تعملها قبل أي حركة)</span>':''}</div>
+      ${c.rIn.length?`<div style="margin-top:6px"><b>الوصفات اللي داخل فيها (${c.rIn.length})</b> — راجع الكمية الجديدة، وعدّلها لو الوصفة معمولة على فرخة واحدة مثلًا:</div>
+        ${c.rIn.map(r=>{ const l=(r.lines||[]).find(l=>l.itemId===c.it.id); const auto=+((+l.qty||0)/c.f).toFixed(4); const v=(U.rq||{})[r.id];
+          return `<div style="display:flex;gap:8px;align-items:center;margin-top:4px"><span style="flex:1">${esc(r.name)}: ${fmt(+l.qty||0)} ${esc(c.it.unit)} ←</span><input type="number" step="any" data-uc-rq="${r.id}" value="${v!=null?esc(v):auto}" style="width:90px"> ${esc(U.unit)}</div>`; }).join('')}`:''}
+      ${c.rOut.length?`<div>وصفات بتطلّعه: <b>${c.rOut.length}</b> — الناتج هيتحوّل كمان</div>`:''}
+    </div>`:''}`:''}
+  </div><div class="foot"><button class="btn p" data-act="uc-apply" ${c&&c.f?'':'disabled'}>حوّل</button><button class="btn" data-close="1">إلغاء</button></div></div></div>`; }
+function ucBind(){ const U=ucState(); const re=()=>{ ui.modal=ucModal(); render(); ucBind(); };
+  const a=$('#uc-item'); if(a) a.onchange=()=>{ U.id=a.value; re(); };
+  const u=$('#uc-unit'); if(u) u.onchange=()=>{ U.unit=u.value.trim()||'حبة'; re(); };
+  const c=$('#uc-cnt'); if(c) c.onchange=()=>{ U.cnt=c.value; re(); };
+  const f=$('#uc-f'); if(f) f.onchange=()=>{ U.f=f.value; re(); };
+  document.querySelectorAll('[data-uc-rq]').forEach(x=>x.onchange=()=>{ U.rq=U.rq||{}; U.rq[x.dataset.ucRq]=x.value; }); }
+async function ucApply(){ const U=ucState(), c=ucCalc(); if(!c||!c.f) return; const it=c.it, f=c.f, oldU=it.unit;
+  if(!confirm(`تحويل «${it.name}» من ${oldU} لـ ${U.unit}؟\n1 ${U.unit} = ${+f.toFixed(4)} ${oldU}\nالرصيد هيبقى ${fmt(c.newBook)} ${U.unit} والسعر ${fmt(c.newPrice)}.`)) return;
+  const q=x=>+(x/f).toFixed(4);
+  it.opening=q(+it.opening||0); it.price=+((+it.price||0)*f).toFixed(4); it.unit=U.unit;
+  if(+it.min) it.min=q(+it.min); if(it.packSize>0){ it.packSize=q(+it.packSize); }
+  S.moves.forEach(m=>{ if(m.itemId!==it.id) return; m.qty=q(+m.qty||0); if(m.price!=null&&m.price!=='') m.price=+((+m.price||0)*f).toFixed(4); delete m.scaleWt; });
+  if(S.counts[it.id]!=null){ S.counts[it.id]=q(+S.counts[it.id]); COUNT_TOUCHED[it.id]=Date.now(); }
+  S.recipes.forEach(r=>{ (r.lines||[]).forEach(l=>{ if(l.itemId===it.id){ const o=(U.rq||{})[r.id]; l.qty=(o!=null&&o!==''&&+o>=0)?+o:q(+l.qty||0); } }); if(r.outItemId===it.id) r.outQty=q(+r.outQty||0); });
+  if(S.unitConv && S.unitConv[it.id]){ delete S.unitConv[it.id].nom; Object.keys(S.unitConv[it.id]).filter(k=>/^rcv:/.test(k)).forEach(k=>delete S.unitConv[it.id][k]); }
+  try{ const ak=driftAck(); ak[it.id]=n2((+it.opening||0)*(+it.price||0)); localStorage.setItem(driftAckKey(),JSON.stringify(ak)); }catch(e){}
+  try{ logOp({label:'تحويل وحدة',movesBefore:S.moves.length,runsBefore:(S.runs||[]).length},`${it.name}: ${oldU} → ${U.unit} (1 ${U.unit} = ${+f.toFixed(4)} ${oldU})`); }catch(e){}
+  await saveMain(); await saveTx(); try{ await pushAll(true); }catch(e){}
+  ui.modal=null; ui.uc=null; toast(`✓ «${it.name}» بقى بالـ${U.unit} — الرصيد ${fmt(c.newBook)}`); render(); }
+
 function unitDriftPanel(){
   if(ROLE==='manager') return '';
   const d = unitDrift(); if(!d.rows.length) return '';
@@ -6511,7 +6561,8 @@ function viewMove(dir){
           </div>
           <div class="hint" id="m-conv" style="margin-top:4px"></div>
         </div>
-        ${isIn?`<div><label class="f" id="m-price-label">${t('unit_price')}</label><input type="number" step="any" id="m-price" style="width:100%"><div class="hint" id="m-price-hint" style="margin-top:4px"></div></div>
+        ${isIn?`<div><label class="f" id="m-price-label">${t('unit_price')}</label><input type="number" step="any" id="m-price" style="width:100%"><div class="hint" id="m-price-hint" style="margin-top:4px"></div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="hint" style="white-space:nowrap">أو إجمالي الفاتورة:</span><input type="number" step="any" id="m-total" placeholder="المبلغ" style="width:100%;padding:3px 6px" oninput="(function(){ const q=+(document.getElementById('m-qty')||{}).value||0, t=+this.value||0, pr=document.getElementById('m-price'); if(q>0&&t>0&&pr){ pr.value=+(t/q).toFixed(4); pr.dispatchEvent(new Event('input')); } }).call(this)"></div></div>
         <div><label class="f">${t('supplier')}</label>
           <div style="display:flex;gap:6px">
             <select id="m-party" style="flex:1;min-width:0">${S.suppliers.map(sp=>`<option>${esc(sp)}</option>`).join('')}</select>
@@ -6968,7 +7019,7 @@ function viewItems(){
   <div class="panel">
     <h2>كارت الأصناف <em>${list.length} من ${S.items.length}</em>
       <button class="btn sm" data-act="ih-open" style="margin-inline-start:auto">📈 تاريخ صنف</button><button class="btn sm g" data-act="items-export">تصدير CSV</button>
-      <button class="btn sm" data-act="import-item-catalog">استيراد بالجملة</button><button class="btn sm" data-act="pk-open" data-v="all">📦 وحدات الكرتونة</button><button class="btn sm" data-act="ms-open">🎯 الحد الأدنى المقترح</button>
+      <button class="btn sm" data-act="import-item-catalog">استيراد بالجملة</button><button class="btn sm" data-act="pk-open" data-v="all">📦 وحدات الكرتونة</button><button class="btn sm" data-act="ms-open">🎯 الحد الأدنى المقترح</button>${ROLE==='owner'?'<button class="btn sm" data-act="uc-open">🔁 تحويل وحدة صنف</button>':''}
       <button class="btn sm p" data-act="new-item">صنف جديد</button></h2>
     ${categoryTabs()}
     <div class="pad">
@@ -13987,6 +14038,8 @@ async function _act(a,d){
   if(a==='sup-book'){ ui.modal=supBookModal(); return render(); }
   if(a==='sup-book-save'){ return supBookSave(); }
   if(a==='pr-edit'){ prEditOpen(d.k); return; }
+  if(a==='uc-open'){ ui.uc=null; const U=ucState(); const fr=S.items.find(i=>/فروج كامل|whole chicken/i.test(i.name) && !activeRecipeOf(i.id)); if(fr&&fr.unit!=='حبة') U.id=fr.id; ui.modal=ucModal(); render(); ucBind(); return; }
+  if(a==='uc-apply'){ return ucApply(); }
   if(a==='pk-open'){ ui.packEdit={q:'',onlyPR:d.v!=='all'}; ui.modal=packEditModal(); render(); packEditBind(); return; }
   if(a==='pk-close'){ ui.packEdit=null; ui.modal=null; return render(); }
   if(a==='pk-save'){ return packEditSave(); }
