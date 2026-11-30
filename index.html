@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '30-11 · 13:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '30-11 · 14:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -5138,7 +5138,8 @@ function cntGroupKey(it){ if(!cntByLoc()) return it.cat; const n=locName((S.item
 function canLoc(){ if(VIEWER) return false; if(isOwner()) return true; const em=String((AUTH&&AUTH.user&&AUTH.user.email)||'').toLowerCase(); return !!em && (S.locEditors||[]).map(x=>String(x).toLowerCase()).includes(em); }
 function locBar(){ const L=locList();
   if(!L.length) return canLoc()?`<div class="bar" style="padding-top:0"><button class="btn sm" data-act="loc-open">🗺 رتّب الجرد بأماكن التخزين</button><span class="hint">قسّم المخزن لأماكن (فريزر، تلاجة، رف…) — الورقة والشاشة هيمشوا بنفس الترتيب اللي بتلف بيه في المخزن</span></div>`:'';
-  const cnt=id=>S.items.filter(it=>(S.itemLoc||{})[it.id]===id).length; const none=S.items.filter(it=>!L.some(l=>l.id===(S.itemLoc||{})[it.id])).length;
+  const cnt=id=>{ const L2=S.items.filter(it=>(S.itemLoc||{})[it.id]===id && !isUntracked(it.id)); const d=L2.filter(it=>S.counts[it.id]!=null).length;
+    return d>=L2.length&&L2.length ? `✓ ${L2.length}` : `${d}/${L2.length}`; }; const none=S.items.filter(it=>!L.some(l=>l.id===(S.itemLoc||{})[it.id])).length;
   return `<div class="bar" style="padding-top:0;flex-wrap:wrap;gap:6px">
     ${cntByLoc()?`<button class="cattab ${!ui.cntLoc?'on':''}" data-act="cnt-loc" data-v="">📍 كل الأماكن</button>`+L.map(l=>`<button class="cattab ${ui.cntLoc===l.id?'on':''}" data-act="cnt-loc" data-v="${esc(l.id)}">${esc(l.name)} <span class="ct-n">${cnt(l.id)}</span></button>`).join('')+(none?`<button class="cattab ${ui.cntLoc==='__none'?'on':''}" data-act="cnt-loc" data-v="__none">مش متحدد <span class="ct-n">${none}</span></button>`:''):''}
     <button class="btn sm" data-act="cnt-by" style="margin-inline-start:auto">${cntByLoc()?'رتّب بالقسم':'📍 رتّب بالمكان'}</button>
@@ -6388,6 +6389,7 @@ function viewCountManager(){
   <div class="panel">
     <h2>جرد ${periodLabel(S.period)} <em>${t.counted} من ${t.total} صنف اتعدّوا</em>
       <span style="margin-inline-start:auto;display:flex;gap:6px">${t.counted && isOwner()?`<button class="btn sm" data-act="count-reset">🧹 ابدأ جرد جديد</button>`:''}
+      <button class="btn sm" data-act="count-print-open">🖨️ طباعة ورقة الجرد</button>
       ${t.counted<t.total?`<button class="btn sm" data-act="fill-zero">اللي فاضي = صفر (${t.total-t.counted})</button>`:''}</span></h2>
     ${filterBar(false)}${locBar()}
     <div class="tblwrap"><table>
