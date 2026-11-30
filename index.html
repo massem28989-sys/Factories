@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '30-11 · 19:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '01-12 · 00:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6456,7 +6456,7 @@ function viewCountManager(){
         </tr>`;}).join('');})()||`<tr><td colspan="3" class="empty">مفيش أصناف بالفلتر ده</td></tr>`}
       </tbody></table></div>
     <div class="pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <button class="btn p" data-act="mgr-submit" ${DB.busy?'disabled':''}>${DB.busy?'بيترفع…':'إرسال الجرد لصاحب المصنع'}</button>
+      <button class="btn p" data-act="mgr-submit" ${ui.mgrBusy?'disabled':''}>${ui.mgrBusy?'بيتبعت…':'إرسال الجرد لصاحب المصنع'}</button>
       ${(PENDING_SYNCS>0||DB.busy)
         ? '<span class="chip a">⏳ لسه بيحفظ… متعملش ريفريش دلوقتي</span>'
         : (DB.on ? `<span class="chip g">✓ ${Object.keys(S.counts).length} صنف محفوظين في القاعدة</span>`
@@ -15438,8 +15438,9 @@ async function _act(a,d){
     if(!empty.length) return toast('كل الأصناف متعدّة');
     const sample=empty.slice(0,8).map(i=>'• '+i.name).join('\n');
     if(!confirm(`${empty.length} صنف لسه ما اتكتبلوش رقم:\n${sample}${empty.length>8?`\n… و${empty.length-8} كمان`:''}\n\nهيتسجلوا «صفر» (يعني مش موجودين في المخزن). اتأكد إنك عدّيت كل حاجة الأول.\n\nتكمل؟`)) return;
-    empty.forEach(it=>{ S.counts[it.id]=0; COUNT_TOUCHED[it.id]=Date.now(); });
-    await saveTx(); toast(`اتسجل صفر لـ ${empty.length} صنف`); return render();
+    empty.forEach(it=>{ S.counts[it.id]=0; COUNT_TOUCHED[it.id]=Date.now(); COUNT_PENDING[it.id]=0; });
+    try{ for(let i=0;i<empty.length;i+=200){ await sb('stock_counts',{...UPSERT,body:empty.slice(i,i+200).map(it=>({factory:FACTORY,period:S.period,item_id:it.id,qty:0}))}); } empty.forEach(it=>{ if(COUNT_PENDING[it.id]===0) delete COUNT_PENDING[it.id]; }); }catch(e){ countRetryLater(); }
+    updCountPendingUI(); await saveTx(); toast(`اتسجل صفر لـ ${empty.length} صنف`); return render();
   }
   if(a==='settle-count-now'){
     const counted = S.items.filter(it=>S.counts[it.id]!==undefined);
@@ -15608,15 +15609,22 @@ async function _act(a,d){
   }
   if(a==='db-pull-quiet'){ await pullAll(true); return render(); }
   if(a==='mgr-submit'){
-    DB.busy=true; render();
-    const ok=await pushAll(true);
-    DB.busy=false;
-    if(ok){
+    // قبل كده: كان بيعلّم DB.busy وبعدين يستدعي pushAll — وpushAll بيرجع على طول لو DB.busy شغال، فالزرار ما كانش بيعمل حاجة.
+    // دلوقتي: الأرقام أصلًا بتتحفظ رقم رقم — هنا بنتأكد إن مفيش رقم مستني، وبنرفع أرقام الجهاز ده مرة كمان (احتياطي)، وبنبلّغ صاحب المصنع.
+    if(ui.mgrBusy) return; if(!DB.on) return toast('مش متصل بالقاعدة — اتأكد من النت وجرّب تاني',1);
+    ui.mgrBusy=true; render();
+    try{
+      const mine=Object.keys(S.counts).filter(k=>(COUNT_TOUCHED[k]||0)>=COUNTS_LOADED_AT);
+      for(const k of mine) if(!(k in COUNT_PENDING)) COUNT_PENDING[k]=S.counts[k];
+      const ids=Object.keys(COUNT_PENDING), up=ids.filter(k=>COUNT_PENDING[k]!==null);
+      for(let i=0;i<up.length;i+=200){ await sb('stock_counts',{...UPSERT,body:up.slice(i,i+200).map(k=>({factory:FACTORY,period:S.period,item_id:k,qty:COUNT_PENDING[k]}))}); }
+      for(const k of ids.filter(k=>COUNT_PENDING[k]===null)) await syncOneCount(k,null);
+      ids.forEach(k=>delete COUNT_PENDING[k]);
       S.submittedAt=new Date().toLocaleString('en-GB');
-      try{ await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'manager_submission',v:{at:S.submittedAt,period:S.period}}]}); }catch(e){}
-      toast('اتبعت الجرد لصاحب المصنع');
-    }
-    return render();
+      await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'manager_submission',v:{at:S.submittedAt,period:S.period,n:Object.keys(S.counts).length}}]});
+      toast(`✓ اتبعت الجرد لصاحب المصنع (${Object.keys(S.counts).length} صنف)`);
+    }catch(e){ countRetryLater(); toast('ما اتبعتش — النت فيه مشكلة. الأرقام محفوظة على الجهاز، جرّب «إرسال» تاني بعد شوية.',1); }
+    ui.mgrBusy=false; updCountPendingUI(); return render();
   }
   if(a==='db-pull'){ if(!confirm('هيتم استبدال البيانات اللي على الجهاز ده باللي في القاعدة. متأكد؟')) return; return void pullAll(); }
   if(a==='backup'){
