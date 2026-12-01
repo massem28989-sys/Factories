@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '01-12 · 12:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '01-12 · 12:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -4885,6 +4885,8 @@ async function ucApply(){ const U=ucState(), c=ucCalc(); if(!c||!c.f) return; co
   S.moves.forEach(m=>{ if(m.itemId!==it.id) return; m.qty=q(+m.qty||0); if(m.price!=null&&m.price!=='') m.price=+((+m.price||0)*f).toFixed(4); delete m.scaleWt; });
   if(S.counts[it.id]!=null){ S.counts[it.id]=q(+S.counts[it.id]); COUNT_TOUCHED[it.id]=Date.now(); }
   S.recipes.forEach(r=>{ (r.lines||[]).forEach(l=>{ if(l.itemId===it.id){ const o=(U.rq||{})[r.id]; l.qty=(o!=null&&o!==''&&+o>=0)?+o:q(+l.qty||0); } }); if(r.outItemId===it.id) r.outQty=q(+r.outQty||0); });
+  S.unitConv=S.unitConv||{}; S.unitConv[it.id]=S.unitConv[it.id]||{}; S.unitConv[it.id].uc={from:oldU,to:U.unit,f:+f.toFixed(6),at:today()};
+  try{ await fetchPurchaseRequests(); if(prUnitFixAll()) await savePurchaseRequests(); }catch(e){}
   if(S.unitConv && S.unitConv[it.id]){ delete S.unitConv[it.id].nom; Object.keys(S.unitConv[it.id]).filter(k=>/^rcv:/.test(k)).forEach(k=>delete S.unitConv[it.id][k]); }
   try{ const ak=driftAck(); ak[it.id]=n2((+it.opening||0)*(+it.price||0)); localStorage.setItem(driftAckKey(),JSON.stringify(ak)); }catch(e){}
   try{ logOp({label:'تحويل وحدة',movesBefore:S.moves.length,runsBefore:(S.runs||[]).length},`${it.name}: ${oldU} → ${U.unit} (1 ${U.unit} = ${+f.toFixed(4)} ${oldU})`); }catch(e){}
@@ -9319,9 +9321,18 @@ const nomPackOf=it=>{ const v=it&&S.unitConv&&S.unitConv[it.id]&&+S.unitConv[it.
 function nomRound(it,w){ const n=nomPackOf(it); if(!n||!(w>0)) return w; const q=Math.round(w/n)*n; return (q>0 && Math.abs(w-q)<=Math.max(2,0.05*w)) ? q : w; } // لو الفرق كبير (كرتونة ناقصة مثلًا) بيتسجل الوزن زي ما هو
 // بيرجع الحركة بعد التقريب + سعر متعدل بحيث القيمة = الوزن الفعلي × السعر
 
+// طلب شراء اتعمل قبل تحويل وحدة الصنف (مثلًا بالكيلو والصنف بقى بالحبة) — بيتحوّل لوحدة الصنف الجديدة
+function prUcOf(it){ const u=S.unitConv&&S.unitConv[it.id]&&S.unitConv[it.id].uc; if(u&&+u.f>0) return u;
+  if(it.unit==='حبة' && /^فروج كامل$/.test(String(it.name||'').trim())) return {f:1.1}; return null; }
+function prUnitFixAll(){ let n=0; (PURCHASE_REQUESTS||[]).forEach(r=>{ if(r.status!=='approved'&&r.status!=='pending') return; const it=item(r.itemId); if(!it||!r.unit||r.unit===it.unit) return;
+    if(r.orderUnit && r.orderUnit===it.unit) return; const uc=prUcOf(it); if(!uc) return; const f=+uc.f;
+    r.qty=n2((+r.qty||0)/f); if(+r.receivedQty) r.receivedQty=n2(+r.receivedQty/f); if(r.orderSize&&!r.orderUnit) delete r.orderSize;
+    if(r.orderUnit){ delete r.orderUnit; delete r.orderSize; delete r.orderQty; }
+    r.unitWas=r.unit; r.unit=it.unit; n++; }); return n; }
 function prShelfDays(itemId){ let best=null; for(const m of S.moves){ if(m.dir!=='in'||m.itemId!==itemId||!m.expDate||!m.date) continue; if(!best||String(m.date)>String(best.date)) best=m; }
   if(!best) return 0; const d=Math.round((new Date(best.expDate)-new Date(best.date))/864e5); return d>0&&d<2000?d:0; }
 function prReceiveModal(key){
+  if(prUnitFixAll()){ savePurchaseRequests().catch(()=>{}); }
   const rs=PURCHASE_REQUESTS.filter(r=>prGroupKey(r)===key && r.status==='approved'); if(!rs.length) return null;
   const sup=rs[0].supplier||'';
   const q=arNorm(sup); const isFac = q && (FACTORIES||[]).some(f=>{ const p=arNorm(f.name||''); return p && (p.includes(q)||q.includes(p)); });
