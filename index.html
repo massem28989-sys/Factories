@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '01-12 · 13:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '01-12 · 16:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6151,7 +6151,9 @@ function viewBranchOrders(){
           <td class="n">${esc(o.date)}</td>
           <td class="n">${(o.items||[]).length}</td>
           <td class="n" style="font-size:12px">${o.submittedAt?new Date(o.submittedAt).toLocaleString(LANG==='en'?'en-GB':'ar-EG'):'—'}</td>
-          <td><button class="btn sm" data-boorder="${i}">${open?'إخفاء':'عرض التفاصيل'}</button></td>
+          <td style="white-space:nowrap"><button class="btn sm" data-boorder="${i}">${open?'إخفاء':'عرض التفاصيل'}</button>
+            ${(()=>{ const L=(o.items||[]).filter(l=>+l.qty>0); const dn=L.filter(l=>l.brDisp||l.sent!=null).length;
+              return dn>=L.length&&L.length?`<span class="chip g">✓ اتصرف</span>`:`<button class="btn sm g" data-act="bo-disp-branch" data-b="${esc(o.branch)}">🚚 اصرف الفرع ده${dn?` (${L.length-dn} باقي)`:''}</button>`; })()}</td>
         </tr>${open?`<tr><td colspan="5" style="background:#F7FAFB;padding:12px">
           <div class="hint" style="margin-bottom:8px">أي تعديل هنا بيتكتب فعليًا في طلبية الفرع نفسها.</div>
           <table class="gridcols" style="background:#fff;border-radius:8px">
@@ -14865,7 +14867,7 @@ async function _act(a,d){
     const perBranch = []; let skippedRep=0;
     BO.orders.forEach(o=>{
       const line=(o.items||[]).find(x=>x.name===faroojName);
-      if(line && +line.qty>0){ if(boSettledByReport(o.branch, match.id, faroojName, boDispDate())){ skippedRep++; return; } perBranch.push({branch:o.branch, qty:n2(+line.qty*conv)}); }
+      if(line && +line.qty>0){ if(line.brDisp) return; if(boSettledByReport(o.branch, match.id, faroojName, boDispDate())){ skippedRep++; return; } perBranch.push({branch:o.branch, qty:n2(+line.qty*conv)}); }
     });
     if(!perBranch.length) return toast(skippedRep?'الصنف ده اتظبط قبل كده من بلاغات الفروق لكل الفروع — مفيش حاجة تتصرف':'مفيش كميات مطلوبة للصنف ده',1);
     if(skippedRep) toast(`${skippedRep} فرع اتخطى — صرفه اتظبط قبل كده من بلاغ فرق`);
@@ -14888,7 +14890,7 @@ async function _act(a,d){
     S.boDone[boKey(faroojName)] = { at:new Date().toISOString(), qty:total, itemId:match.id, branches:perBranch.length-failed.length };
     await saveTx(); await saveMain();
     { const failedBr=new Set(failed.map(x=>x.split(':')[0])); const set=new Set();
-      BO.orders.forEach(o=>{ if(failedBr.has(o.branch)) return; const l=(o.items||[]).find(x=>x.name===faroojName); if(l&&+l.qty>0&&boStampLine(o,faroojName,+l.qty,n2(+l.qty*conv),match)) set.add(o); });
+      BO.orders.forEach(o=>{ if(failedBr.has(o.branch)) return; const l=(o.items||[]).find(x=>x.name===faroojName); if(l&&+l.qty>0&&!l.brDisp&&boStampLine(o,faroojName,+l.qty,n2(+l.qty*conv),match)) set.add(o); });
       await boFlushOrders(set); const nc=await boSyncCatalogPrices([faroojName]); if(nc) toast(`واتحدث سعر "${faroojName}" في كتالوج الفروع`); }
     toast(`تم صرف "${match.name}" لـ${perBranch.length-failed.length} فرع (إجمالي ${fmt(total)} ${match.unit})${autoAny?' — والخامات اتخصمت من الوصفة':''}${failed.length?` — ${failed.length} فرع اتخطى لعدم كفاية الرصيد`:''}`);
     return render();
@@ -14902,6 +14904,28 @@ async function _act(a,d){
     toast('اتشالت علامة الصرف');
     return render();
   }
+  if(a==='bo-disp-branch'){ // 🚚 صرف طلبية فرع واحد (العربية بتاعته طلعت) — من غير ما تستنى باقي الفروع
+    const o=BO.orders.find(x=>x.branch===d.b); if(!o) return;
+    const T=boDispDate(); const todo=[], skip=[];
+    for(const l of (o.items||[])){ if(!(+l.qty>0) || l.brDisp) continue;
+      const m=findMatchingLocalItem(l.name); if(!m){ skip.push(`${l.name}: مش متطابق`); continue; }
+      if(boIsWeigh(l.name)){ skip.push(`${l.name}: بالوزن — اصرفه من «⚖️ وزن وصرف»`); continue; }
+      if(boIsDone(l.name) || l.sent!=null){ continue; }
+      const cf=convFactorOf(l.name); if(cf===null){ skip.push(`${l.name}: محتاج معامل تحويل`); continue; }
+      if(S.moves.some(x=>x.dir==='out'&&x.reason==='صرف للفروع'&&x.itemId===m.id&&x.party===o.branch&&x.date===T)){ skip.push(`${l.name}: اتصرف قبل كده النهارده`); continue; }
+      if(boSettledByReport(o.branch, m.id, l.name, T)){ skip.push(`${l.name}: اتظبط من بلاغ فرق`); continue; }
+      todo.push({l,m,cf,q:n2(+l.qty*cf)}); }
+    if(!todo.length) return toast(skip.length?`مفيش حاجة تتصرف — ${skip.slice(0,3).join(' · ')}`:'الفرع ده اتصرف كله',1);
+    if(!confirm(`صرف طلبية «${o.branch}» (${todo.length} صنف) دلوقتي؟${skip.length?`\n\nمش هيتصرف هنا (${skip.length}):\n${skip.slice(0,8).map(x=>'• '+x).join('\n')}`:''}`)) return;
+    if(CHGLOG===null) await chgLogLoad(); try{ await autoPriceSync(); }catch(e){}
+    let n=0, autoAny=false; const fails=[]; const set=new Set();
+    for(const x of todo){ const res=dispenseOut(x.m.id, x.q, T, o.branch, 'صرف للفروع');
+      if(res.error){ fails.push({branch:o.branch, itemId:x.m.id, itemName:x.m.name, qty:x.q, shortages:res.shortages, x}); continue; }
+      if(res.auto) autoAny=true; x.l.brDisp=true; if(boStampLine(o, x.l.name, +x.l.qty, x.q, x.m)) set.add(o); else set.add(o); n++; }
+    if(fails.length){ await boOfferForce(fails, f=>{ f.x.l.brDisp=true; boStampLine(o, f.x.l.name, +f.x.l.qty, f.qty, f.x.m); set.add(o); n++; }); }
+    await saveTx(); await saveMain(); await boFlushOrders(set);
+    toast(`🚚 اتصرف «${o.branch}»: ${n} صنف${autoAny?' — والخامات اتخصمت من الوصفة':''}${skip.length?` · ${skip.length} صنف اتخطى`:''}`);
+    return render(); }
   if(a==='bo-dispense-all'){
     const weighPending = Object.keys(BO.totals).filter(n=>boIsWeigh(n) && !boIsDone(n) && findMatchingLocalItem(n));
     if(weighPending.length) toast(`${weighPending.length} صنف بالوزن الفعلي (${weighPending.slice(0,3).join('، ')}) مش هيتصرف هنا — اصرفه من زرار «⚖️ وزن وصرف»`);
@@ -14939,6 +14963,7 @@ async function _act(a,d){
       for(const o of BO.orders){
         const line=(o.items||[]).find(x=>x.name===faroojName);
         if(!line || !(+line.qty>0)) continue;
+        if(line.brDisp) continue; // اتصرف لوحده من «اصرف الفرع ده»
         if(exclude[faroojName+'|'+o.branch]) continue; // سطر اتشال من الفحص (مثلًا اتصرف قبل كده النهارده)
         if(boSettledByReport(o.branch, match.id, faroojName, boDispDate())){ skipRep++; continue; } // اتظبط من بلاغ فرق — ما يتصرفش تاني
         const cf = convFactorOf(faroojName) || 1;
