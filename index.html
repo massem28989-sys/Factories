@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '01-12 · 16:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '01-12 · 17:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6086,7 +6086,7 @@ function viewBranchOrders(){
         <div class="hint" style="margin-bottom:6px">بعد ما تخلص التعديل</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           <button class="btn sm p" data-act="bo-print" data-v="sheet">🖨️ شيت التحضير (كل الفروع)</button><button class="btn sm p" data-act="stk-open" title="اطبع الاستيكرات 50×80 على طابعة الاستيكرات مباشرة">🏷 اطبع الاستيكرات</button>
-          <button class="btn sm p" data-act="bo-print" data-v="branches">🖨️ إذن تسليم لكل فرع</button><button class="btn sm" data-act="bo-print" data-v="branches" data-lang="en" title="Delivery notes in English">🖨️ Delivery notes (EN)</button>
+          <button class="btn sm p" data-act="bo-print" data-v="branches">🖨️ إذن تسليم لكل فرع</button><button class="btn sm" data-act="bo-print" data-v="blind" title="للفرع: الأصناف من غير الكميات — يعدّ ويكتب">🖨️ ورقة استلام للفرع (من غير كميات)</button><button class="btn sm" data-act="bo-print" data-v="branches" data-lang="en" title="Delivery notes in English">🖨️ Delivery notes (EN)</button>
         </div>
       </div>
       <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">
@@ -13384,6 +13384,7 @@ function stkPrint(test){ const P=ui.stk; const rows=stkCollect(P.keys); if(!rows
     @media screen{body{background:#ddd;display:flex;flex-wrap:wrap;gap:4mm;padding:4mm}.lb{background:#fff}}
   </style></head><body>${h}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
 function boPrint(kind, lang){
+  const BL = kind==='blind'; if(BL) kind='branches'; // ورقة استلام للفرع: الأصناف بس من غير الكميات (عشان الاستلام على العمى)
   const EN = lang==='en' && kind==='branches';
   const UIEN = EN || LANG==='en'; // واجهة البرنامج إنجليزي ← شيتات التحضير كمان بتطلع إنجليزي
   if(!BO.orders.length) return toast('مفيش طلبيات تتطبع — اختار اليوم الأول',1);
@@ -13444,13 +13445,15 @@ function boPrint(kind, lang){
       items.sort((x,y)=>order(x)-order(y)||x.name.localeCompare(y.name,'ar'));
       const L=EN?{t:'Delivery Note',br:'Branch',n:'Items',drv:'Driver',item:'Item',req:'Ordered',unit:'Unit',sent:'Actually sent',notes:'Notes',w:'⚖️ by weight',kg:'kg',s1:'Delivered by (Factory)',s2:'Driver',s3:'Received by (Branch)'}
         :{t:'إذن تسليم طلبية',br:'الفرع',n:'عدد الأصناف',drv:'السواق',item:'الصنف',req:'المطلوب',unit:'الوحدة',sent:'اتبعت فعلًا',notes:'ملاحظات',w:'⚖️ بالوزن',kg:'كجم',s1:'المسلّم (المصنع)',s2:'السواق',s3:'المستلم (الفرع)'};
+      if(BL){ L.t='ورقة استلام الفرع'; L.s1='السواق'; L.s2='اللي عدّ في الفرع'; L.s3='مدير الفرع'; }
       body+=`<section class="${bi?'pb':''}">${head(L.t,b)}
         <div class="meta"><div><b>${L.br}</b>${esc(b)}</div><div><b>${L.n}</b>${items.length}</div><div><b>${L.drv}</b></div></div>
-        <table class="ls"><thead><tr><th style="width:30px">#</th><th>${L.item}</th><th style="width:16%">${L.req}</th><th style="width:12%">${L.unit}</th><th style="width:16%">${L.sent}</th><th style="width:18%">${L.notes}</th></tr></thead>
+        ${BL?`<div style="border:1.5px solid #8E1A20;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12.5px">📦 عُدّ ووزّن كل صنف (الوزن صافي من غير الكيس) واكتب الرقم — وبعدين دخّله في التطبيق في «تشييك الاستلام».</div>`:''}
+        <table class="ls"><thead><tr><th style="width:30px">#</th><th>${L.item}</th>${BL?'':`<th style="width:16%">${L.req}</th>`}<th style="width:12%">${L.unit}</th><th style="width:${BL?'22':'16'}%">${BL?'وصل كام؟':L.sent}</th><th style="width:18%">${L.notes}</th></tr></thead>
         <tbody>${items.map((it,i)=>{ const wz=boIsWeigh(it.name); const w=wz&&((S.boDone[boKey(it.name)]||{}).weights||{})[b];
           const isN=naderBatched(it.name)&&NADER_BATCHES.length; const kk=isN?boKgPerUnit(it.name):null; const np=kk?naderPlan(n2(it.qty*kk)):null;
           const un=((NADER_SAUCES.find(x=>x.name===it.name)||{}).unitLabel)||it.unit||''; const ns=np?naderShort(np,NADER_BATCHES.slice().sort((a,b)=>b.kg-a.kg)):'';
-          return `<tr><td class="c">${i+1}</td><td>${esc(EN?enName(it.name):lbl(it.name))}${wz?` <small style="color:#8E1A20">${L.w}</small>`:''}${np?` <small style="color:#8E1A20">🥣 ${esc(EN?ns.replace(/كبيرة/g,'L').replace(/وسط/g,'M').replace(/صغيرة/g,'S'):ns)}</small>`:''}</td><td class="c"><b>${fmtP(it.qty)}</b></td><td class="c">${esc(EN?enUnit(un):un)}</td><td class="c">${wz?(w?`<b>${fmtP(w.kg)}</b> ${L.kg}`:`______ ${L.kg}`):''}</td><td></td></tr>`; }).join('')}</tbody></table>
+          return `<tr><td class="c">${i+1}</td><td>${esc(EN?enName(it.name):lbl(it.name))}${wz?` <small style="color:#8E1A20">${L.w}</small>`:''}${np?` <small style="color:#8E1A20">🥣 ${esc(EN?ns.replace(/كبيرة/g,'L').replace(/وسط/g,'M').replace(/صغيرة/g,'S'):ns)}</small>`:''}</td>${BL?'':`<td class="c"><b>${fmtP(it.qty)}</b></td>`}<td class="c">${esc(EN?enUnit(un):un)}</td><td class="c">${BL?'':(wz?(w?`<b>${fmtP(w.kg)}</b> ${L.kg}`:`______ ${L.kg}`):'')}</td><td></td></tr>`; }).join('')}</tbody></table>
         <div class="sig"><div>${L.s1}</div><div>${L.s2}</div><div>${L.s3}</div></div></section>`;
     });
   }
