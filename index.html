@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '01-12 · 00:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '01-12 · 12:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -1850,7 +1850,17 @@ function cntAnchorAdd(itemId, a){ if(!CNT_ANCHOR) CNT_ANCHOR={}; const L=(CNT_AN
 function lastAnchor(itemId){ const L=(CNT_ANCHOR||{})[itemId]; return L&&L.length?L[L.length-1]:null; }
 // بيرجّع عدد التعويضات اللي اتعملت/اتعدلت. بيتنده قبل كل حفظ للحركات.
 function anchorHeal(){
-  if(!CNT_ANCHOR || VIEWER) return 0; const ids=Object.keys(CNT_ANCHOR).filter(id=>(CNT_ANCHOR[id]||[]).length && item(id)); if(!ids.length) return 0;
+  if(!CNT_ANCHOR || VIEWER) return 0;
+  // ⚠️ إصلاح 1/12: جرد نص الشهر اللي فات (المراسي) كان بيفضل شغال بعد إقفال الشهر — ولأن حركات الشهر القديم مش موجودة في الشهر الجديد،
+  // كان بيعمل «تعويض» وهمي بتاريخ الشهر القديم لكل صنف. دلوقتي: أي مرساة قبل أول الشهر الحالي بتتشال، وأي تعويض اتعمل بتاريخ قبل أول الشهر بيتمسح.
+  const PS=String(S.period||'')+'-01'; let fixes0=0, pruned=false;
+  if(S.period){
+    const bad=S.moves.filter(m=>String(m.date||'')<PS && (m.party===ANCHOR_PARTY||m.note===ANCHOR_PARTY));
+    if(bad.length){ const B=new Set(bad.map(m=>m.id)); B.forEach(id=>DELETED_MOVE_IDS.add(id)); S.moves=S.moves.filter(m=>!B.has(m.id)); fixes0+=bad.length; CALC_IDX=null; }
+    for(const id of Object.keys(CNT_ANCHOR)){ const L=CNT_ANCHOR[id]||[]; const K=L.filter(a=>String(a.d||'')>=PS); if(K.length!==L.length){ pruned=true; if(K.length) CNT_ANCHOR[id]=K; else delete CNT_ANCHOR[id]; } }
+    if(pruned) _anchorSaving=cntAnchorSave();
+  }
+  const ids=Object.keys(CNT_ANCHOR).filter(id=>(CNT_ANCHOR[id]||[]).length && item(id)); if(!ids.length){ if(fixes0){ _anchorFixes+=fixes0; } return fixes0; }
   const want=new Set(ids); const by=new Map(); for(const m of S.moves){ if(want.has(m.itemId)){ let a=by.get(m.itemId); if(!a) by.set(m.itemId,a=[]); a.push(m); } }
   let fixes=0, anchorsChanged=false;
   for(const id of ids){ const it=item(id); const L=CNT_ANCHOR[id]; const mv=by.get(id)||[]; const prevC=new Set();
@@ -1872,6 +1882,7 @@ function anchorHeal(){
         else { const nm={id:uid('m'),dir:t>0?'in':'out',itemId:id,qty:r4(Math.abs(t)),date:a.d,price:t>0?(+it.price||0):0,party:t>0?ANCHOR_PARTY:'',reason:t>0?'':'تسوية جرد',note:ANCHOR_PARTY};
           if(t<0) nm.party=ANCHOR_PARTY; S.moves.push(nm); a.cid=nm.id; anchorsChanged=true; } }
       if(a.cid) prevC.add(a.cid); } }
+  fixes+=fixes0;
   if(fixes){ CALC_IDX=null; _anchorFixes+=fixes; }
   if(anchorsChanged) _anchorSaving=cntAnchorSave();
   return fixes; }
