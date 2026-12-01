@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '01-12 · 17:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '01-12 · 17:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -13184,6 +13184,9 @@ function boAuditModal(D){
   if(dups.length) h+=box(`🗑 صرف متكرر (${dups.length} سطر)`,'#A32D2D',`<div class="hint" style="margin:4px 0 8px">نفس الصنف اتسجل صرفه لنفس الفرع أكتر من مرة بنفس الكمية. الزرار بيسيب أول حركة ويمسح التكرار — وبعدها افتح «🧹 تنظيف الإنتاج المكرر» عشان الخامات اللي اتخصمت زيادة ترجع.</div><button class="btn sm danger" data-act="bo-audit-dedup">🗑 امسح الصرف المكرر</button>`);
   const mores=bad.filter(r=>r.st==='more' && !r.unknown);
   if(mores.length) h+=box(`➕ اتصرف أكتر من الطلبية (${mores.length} سطر)`,'#B25E10',`<div class="hint" style="margin:4px 0 8px;line-height:1.8">الفرع اتسجله صرف أكتر من اللي في طلبيته (غالبًا الصنف اتصرف أكتر من مرة بكميات مختلفة، أو اتضاف من «مقارنة الصرف الفعلي»). لو الزيادة دي ما طلعتش فعلًا، الزرار بيرجّع كل سطر للكمية المطلوبة (بيمسح/يقلل آخر الحركات) — وبعدها شغّل «🧹 تنظيف الإنتاج المكرر».</div><button class="btn sm" data-act="bo-audit-trim">✂ رجّعهم للمطلوب</button>`);
+  const lesses=bad.filter(r=>r.st==='less' && !r.unknown && r.got>0);
+  if(lesses.length) h+=box(`➖ اتصرف أقل من الطلبية (${lesses.length} سطر)`,'#1F5FA8',`<div class="hint" style="margin:4px 0 8px;line-height:1.8">غالبًا الطلبية اتعدلت (زادت) بعد الصرف. الزرار بيصرف الفرق بس، وبيعدّل «اتبعت» في فاتورة الفرع.</div>
+      <button class="btn sm p" data-act="bo-audit-topup">➕ اصرف الفرق (${lesses.length})</button>`);
   const bad2=bad.filter(r=>r.st!=='done-no-move');
   if(bad2.length) h+=box('❗ محتاج مراجعة','#A32D2D',tbl(bad2)+`<div class="hint" style="margin-top:6px">«متكرر» = نفس الصنف اتصرف لنفس الفرع أكتر من مرة — امسح الحركة الزيادة من تبويب «منصرف». «متعلّم اتصرف بس مفيش حركة» = غالبًا اتصرف من جهاز تاني بتاريخ مختلف، أو الحركة اتمسحت.</div>`);
   if(A.extra.length) h+=box('صرف لفرع مش طالب الصنف ده في الطلبيات المفتوحة','#B25E10',`<table class="gridcols"><tbody>${A.extra.map(x=>`<tr><td>${esc(x.branch)}</td><td>${esc(x.item)}</td><td class="n">${fmt(x.got)} ${esc(x.unit)}${x.n>1?` (${x.n} حركات)`:''}</td></tr>`).join('')}</tbody></table>`);
@@ -14787,7 +14790,15 @@ async function _act(a,d){
     rows.forEach(r=>{ let extra=n2(r.got-r.qty); const mv=A.moves.filter(m=>m.itemId===r.itemId && m.party===r.branch).slice().reverse();
       const ex0=extra; for(const m of mv){ if(extra<=0.0001) break; if(m.qty<=extra+0.0001){ extra=r4(extra-m.qty); DELETED_MOVE_IDS.add(m.id); S.moves=S.moves.filter(x=>x.id!==m.id); del++; } else { m.qty=r4(m.qty-extra); extra=0; cut++; } }
       prodRelease(r.itemId, A.D, r4(ex0-extra)); });
-    await saveTx(); await logOp(g, `${rows.length} سطر: ${del} حركة اتمسحت و${cut} اتقللت`); toast(`اتظبط ✓ — ${del} حركة اتمسحت و${cut} اتقللت. افتح «تنظيف الإنتاج المكرر» دلوقتي`); ui.modal=boAuditModal(A.D); render(); boAuditBind(); return; }
+    await saveTx(); let inv=0; for(const r of rows){ try{ if(await boSyncDispenseToOrder(r.branch, r.itemId, A.D)) inv++; }catch(e){} } // فاتورة الفرع (اتبعت) تبقى زي الصرف الجديد
+    await logOp(g, `${rows.length} سطر: ${del} حركة اتمسحت و${cut} اتقللت`); toast(`اتظبط ✓ — ${del} حركة اتمسحت و${cut} اتقللت${inv?` · ${inv} فاتورة فرع اتعدلت`:''}. افتح «تنظيف الإنتاج المكرر» دلوقتي`); ui.modal=boAuditModal(A.D); render(); boAuditBind(); return; }
+  if(a==='bo-audit-topup'){ const A=boAudit(($('#aud-date')||{}).value); const rows=A.rows.filter(r=>r.st==='less' && !r.unknown && r.got>0); if(!rows.length) return;
+    if(!confirm(`هيتصرف الفرق لـ ${rows.length} سطر عشان الصرف يبقى زي الطلبية:\n\n${rows.slice(0,10).map(r=>`• ${r.branch}: ${r.item||''} +${fmt(n2(r.qty-r.got))}`).join('\n')}\n\nتكمل؟`)) return;
+    const g=await guardBulk('كمّل الصرف للمطلوب — '+A.D); if(!g) return; let n=0, inv=0; const fails=[];
+    for(const r of rows){ const res=dispenseOut(r.itemId, n2(r.qty-r.got), A.D, r.branch, 'صرف للفروع'); if(res.error){ fails.push(`${r.branch}: ${res.error}`); continue; } n++; }
+    await saveTx(); for(const r of rows){ try{ if(await boSyncDispenseToOrder(r.branch, r.itemId, A.D)) inv++; }catch(e){} }
+    await logOp(g, `${n} سطر اتكمّل صرفه`); toast(`اتصرف الفرق لـ ${n} سطر${inv?` · ${inv} فاتورة فرع اتعدلت`:''}${fails.length?` · ${fails.length} ما اتصرفش (رصيد)`:''}`,fails.length?1:0);
+    ui.modal=boAuditModal(A.D); render(); boAuditBind(); return; }
   if(a==='bo-audit-dedup'){ const A=boAudit(($('#aud-date')||{}).value); const rows=A.rows.filter(r=>r.st==='dup'); if(!rows.length) return;
     const del=[]; rows.forEach(r=>{ const mv=A.moves.filter(m=>m.itemId===r.itemId && m.party===r.branch); const per=r.qty; let kept=0;
       mv.forEach(m=>{ if(kept<per-0.001){ kept=n2(kept+m.qty); } else del.push(m.id); }); });
