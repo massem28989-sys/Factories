@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '01-12 · 17:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '02-12 · 11:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -9355,21 +9355,31 @@ function prReceiveModal(key){
           <div style="display:flex;gap:4px;margin-top:4px"><button class="btn sm" type="button" data-prset="full">✓ كامل</button><button class="btn sm" type="button" data-prset="0">✗ ما وصلش</button></div></div>
         ${nomPackOf(it)?`<div class="hint" style="align-self:center;color:#8A4A0B">⚖️ بيتسجل كراتين كاملة × ${fmt(nomPackOf(it))} زي الفاتورة</div>`:''}
         ${bw?`<div style="background:#FFF6E5;border:1px solid #F0C27B;border-radius:8px;padding:5px 8px"><label class="f" style="color:#8A4A0B">⚖️ الوزن الفعلي (${esc(r.unit||'كيلو')})</label><input type="number" min="0" step="any" inputmode="decimal" data-prw="${r.id}" placeholder="مثلًا 14.05" style="width:96px;text-align:center;font-weight:700;font-size:16px"></div>`:''}
-        <div><label class="f">تاريخ الإنتاج <span class="hint">(اختياري)</span></label>
-          <input type="text" inputmode="numeric" data-prprod="${r.id}" placeholder="يوم/شهر/سنة" style="width:120px;text-align:center;direction:ltr"></div>
+${tracks?`
         <div><label class="f">تاريخ الانتهاء ${tracks?'<span style="color:var(--red)">*</span>':'<span class="hint">(اختياري)</span>'}</label>
           <input type="text" inputmode="numeric" data-prexp="${r.id}" placeholder="يوم/شهر/سنة" style="width:120px;text-align:center;direction:ltr;font-weight:700">
           <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">${sd?`<button class="btn sm" type="button" data-prexpd="${sd}" title="نفس عمر آخر استلام">زي آخر مرة (${sd} يوم)</button>`:''}<button class="btn sm" type="button" data-prexpd="7">أسبوع</button><button class="btn sm" type="button" data-prexpd="30">شهر</button><button class="btn sm" type="button" data-prexpd="180">6 شهور</button><button class="btn sm" type="button" data-prexpd="365">سنة</button></div>
           <div class="hint" data-prexpi="${r.id}" style="min-height:1em"></div></div>
-        <div><label class="f">سعر ${bw?'الـ'+esc(r.unit||'كيلو'):'الـ'+esc(U)}</label><input type="number" min="0" step="any" inputmode="decimal" data-prp="${r.id}" value="${(bw?n2(+it.price||0):pr)||''}" style="width:90px;text-align:center"></div>
+`:''}        <div><label class="f">سعر ${bw?'الـ'+esc(r.unit||'كيلو'):'الـ'+esc(U)}</label><input type="number" min="0" step="any" inputmode="decimal" data-prp="${r.id}" value="${(bw?n2(+it.price||0):pr)||''}" style="width:90px;text-align:center"></div>
         ${(!bw && it.id && prUcOf(it) && /كيلو|kg/i.test(String(((S.unitConv||{})[it.id]&&S.unitConv[it.id].uc&&S.unitConv[it.id].uc.from)||'كيلو')))?`<div style="background:#F2F7FF;border:1px solid #B9CCEB;border-radius:8px;padding:6px 8px">
           <label class="f" style="color:#1F4E8C">⚖️ من فاتورة المورد (بالكيلو)</label>
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><input type="number" min="0" step="any" inputmode="decimal" data-prkgw="${r.id}" placeholder="الوزن" style="width:80px;text-align:center"> كيلو ×
           <input type="number" min="0" step="any" inputmode="decimal" data-prkgp="${r.id}" value="${n2((+it.price||0)/(+prUcOf(it).f||1))}" style="width:64px;text-align:center"> للكيلو</div>
           <div class="hint" data-prkgh="${r.id}">اكتب الوزن من الفاتورة — سعر الحبة بيتحسب لوحده = (الوزن × سعر الكيلو) ÷ العدد</div></div>`:''}
-        <div><label class="f">↩️ مرتجع مخصوم في الفاتورة <span class="hint">(${esc(r.unit||'')})</span></label><input type="number" min="0" step="any" inputmode="decimal" data-prret="${r.id}" placeholder="0" style="width:80px;text-align:center" title="لو المورد خصم مرتجع (من يوم قبل كده) من الفاتورة دي — اكتب كميته هنا. بيتخصم من حسابه بس، مش من المخزن"></div>
         <div style="margin-inline-start:auto;text-align:end"><label class="f">الإجمالي</label><div class="n" data-prt="${r.id}" style="font-weight:800;font-size:16px">—</div><div class="hint" data-prrt="${r.id}"></div></div>
       </div>
+      <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">➕ تفاصيل (اختياري): ${tracks?'':'الصلاحية، '}تاريخ الإنتاج، مرتجع مخصوم</summary>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-top:6px">
+${tracks?'':`
+        <div><label class="f">تاريخ الانتهاء ${tracks?'<span style="color:var(--red)">*</span>':'<span class="hint">(اختياري)</span>'}</label>
+          <input type="text" inputmode="numeric" data-prexp="${r.id}" placeholder="يوم/شهر/سنة" style="width:120px;text-align:center;direction:ltr;font-weight:700">
+          <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">${sd?`<button class="btn sm" type="button" data-prexpd="${sd}" title="نفس عمر آخر استلام">زي آخر مرة (${sd} يوم)</button>`:''}<button class="btn sm" type="button" data-prexpd="7">أسبوع</button><button class="btn sm" type="button" data-prexpd="30">شهر</button><button class="btn sm" type="button" data-prexpd="180">6 شهور</button><button class="btn sm" type="button" data-prexpd="365">سنة</button></div>
+          <div class="hint" data-prexpi="${r.id}" style="min-height:1em"></div></div>
+`}
+        <div><label class="f">تاريخ الإنتاج <span class="hint">(اختياري)</span></label>
+          <input type="text" inputmode="numeric" data-prprod="${r.id}" placeholder="يوم/شهر/سنة" style="width:120px;text-align:center;direction:ltr"></div>
+        <div><label class="f">↩️ مرتجع مخصوم في الفاتورة <span class="hint">(${esc(r.unit||'')})</span></label><input type="number" min="0" step="any" inputmode="decimal" data-prret="${r.id}" placeholder="0" style="width:80px;text-align:center" title="لو المورد خصم مرتجع (من يوم قبل كده) من الفاتورة دي — اكتب كميته هنا. بيتخصم من حسابه بس، مش من المخزن"></div>
+        </div></details>
       <div data-prrestw="${r.id}" style="display:none;margin-top:8px;padding:6px 10px;border-radius:8px;background:#FFF6E5;border:1px solid #F0C27B"><b data-prrestl="${r.id}">الباقي:</b>
         <label style="margin-inline-start:10px;white-space:nowrap"><input type="radio" name="prrest-${r.id}" value="wait"> 🕓 جاي بعدين (الطلب يفضل مفتوح)</label>
         <label style="margin-inline-start:10px;white-space:nowrap"><input type="radio" name="prrest-${r.id}" value="close"> 🔒 مش جاي — اقفله</label></div>
@@ -9501,6 +9511,20 @@ function _lastSupplierOfOld(itemId){
   }
   return best;
 }
+// 📋 متابعة طلبات الشراء: كل طلب (مورد) في سطر — اتبعت إمتى، وصل كام من كام، والحالة
+function prTrackPanel(){ const G=new Map();
+  (PURCHASE_REQUESTS||[]).filter(r=>r.status==='approved'||r.status==='pending').forEach(r=>{ const k=prGroupKey(r); (G.get(k)||G.set(k,[]).get(k)).push(r); });
+  const rows=[...G.entries()].map(([k,rs])=>{ const got=rs.filter(r=>+r.receivedQty>0).length; const sent=rs.some(r=>r.sentToSupplierAt); const pend=rs.some(r=>r.status==='pending');
+    const st=pend?['⏳ مستني موافقة','a']:got?['🟡 وصل جزء — مستني الباقي','a']:sent?['🚚 اتبعت للمورد — مستني يوصل','b']:['📝 لسه ما اتبعتش','r'];
+    return {k,rs,sup:rs[0].supplier||'—',at:rs[0].createdAt,nd:rs[0].needDate,st,got,sent,pend}; }).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
+  return `<div class="panel"><h2>📋 الطلبات المفتوحة <em>${rows.length}</em></h2>
+    ${rows.length?`<div class="tblwrap"><table class="gridcols"><thead><tr><th>المورد</th><th>الأصناف</th><th>اتطلب</th><th>الحالة</th><th></th></tr></thead><tbody>
+    ${rows.map(x=>`<tr><td><b>${esc(x.sup)}</b></td><td style="font-size:13px">${x.rs.slice(0,4).map(r=>`${esc(r.itemName)} <span class="hint">${prQtyLabel(r)}${+r.receivedQty>0?` · وصل ${fmt(+r.receivedQty)}`:''}</span>`).join('<br>')}${x.rs.length>4?`<br><span class="hint">+${x.rs.length-4} صنف</span>`:''}</td>
+      <td style="font-size:12.5px;white-space:nowrap">${x.at?new Date(x.at).toLocaleDateString('ar-EG'):''}${x.nd?`<div class="hint">التوصيل ${esc(x.nd)}</div>`:''}</td>
+      <td><span class="chip ${x.st[1]}">${x.st[0]}</span></td>
+      <td style="white-space:nowrap">${x.pend?'':`<button class="btn sm p" data-act="pr-receive" data-k="${esc(x.k)}">📦 استلم</button>`}</td></tr>`).join('')}
+    </tbody></table></div>`:`<div class="pad"><div class="empty">✅ مفيش طلبات مفتوحة.</div></div>`}
+    <div class="pad hint" style="padding-top:6px">الطلب اللي ما وصلش خلال ${PR_GRACE_DAYS} يوم بعد ميعاد التوصيل بيتقفل لوحده.</div></div>`; }
 function viewPurchaseRequests(){
   if(!purReqLoaded && DB.on) fetchPurchaseRequests().then(render);
   const q=(ui.q||'').trim().toLowerCase();
@@ -9509,17 +9533,44 @@ function viewPurchaseRequests(){
   const others = list.filter(r=>r.status!=='pending' && r.status!=='approved');
   const DUP=prDuplicates();
 
+  const T=ui.prTab||'order'; const nAw=prAwaitingCount(); const nOrd=(()=>{ try{ return soCards().reduce((t,c)=>t+c.on.length,0); }catch(e){ return 0; } })();
+  const tb=(k,ic,t,n,h)=>`<button class="prtab${T===k?' on':''}" data-act="pr-tab" data-t="${k}"><span style="font-size:26px">${ic}</span><b>${t}${n?` <em>${n}</em>`:''}</b><span class="hint">${h}</span></button>`;
   return `
+  <style>.prtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}.prtab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border:2px solid #E6DCD7;border-radius:14px;background:#fff;cursor:pointer;font:inherit}.prtab b{font-size:17px}.prtab em{font-style:normal;background:var(--brand,#8E1A20);color:#fff;border-radius:20px;padding:0 8px;font-size:13px}.prtab.on{border-color:var(--brand,#8E1A20);background:#FBF3F0}@media(max-width:560px){.prtab .hint{display:none}}</style>
+  <div class="prtabs">${tb('order','🛒','اطلب',nOrd,'اختار المورد وابعت الطلب')}${tb('recv','📦','استلم',nAw,'لما البضاعة توصل')}${tb('track','📋','متابعة',(list.filter(r=>r.status==='approved').length)||0,'إيه اللي جه وإيه اللي فاضل')}</div>
   ${DUP.length?`<div class="panel" style="border:2px solid #B36B00"><div class="pad"><b style="color:#8A4A0B">⚠ ${DUP.length} طلب شراء مكرر</b> <span class="hint">— نفس الصنف ونفس الكمية واتعملوا ورا بعض (غالبًا ضغطة مرتين على «إرسال»):</span>
     <div style="margin:8px 0;line-height:1.9">${DUP.slice(0,12).map(x=>`<span class="chip a">${esc(x.r.itemName)} · ${fmt(x.r.qty)} ${esc(x.r.unit||'')}${x.r.sentToSupplierAt?' · اتبعت للمورد':''}</span>`).join(' ')}${DUP.length>12?` <span class="hint">و${DUP.length-12} كمان</span>`:''}</div>
     <button class="btn p" data-act="pr-dedupe">ألغِ المكرر (${DUP.length}) وسيب الأصلي</button>${DUP.some(x=>x.r.sentToSupplierAt)?' <span class="hint">اللي اتبعت للمورد مرتين: بلّغ المورد إن الطلب واحد بس.</span>':''}</div></div>`:''}
-  <div class="panel"><div class="pad"><div class="cards">
-    ${pending.length?`<div class="card"><div class="k">محتاجة موافقة</div><div class="v" style="color:var(--amber)">${pending.length}</div><div class="s">في انتظار صاحب النظام</div></div>`:''}
-    <div class="card"><div class="k">مطلوب ومستني التوريد</div><div class="v" style="color:var(--blue)">${list.filter(r=>r.status==='approved').length}</div><div class="s">هتتقفل لوحدها لما تسجّل وارد</div></div>
-  </div></div></div>
+  ${T==='order'?`
+  <div class="panel"${pending.length||q?'':' hidden'}>
+    <h2>طلبات محتاجة موافقة <em>${pending.length}</em></h2>
+    <div class="pad"><input type="text" class="grow" id="q" placeholder="دور باسم الصنف…" value="${esc(ui.q||'')}" style="width:100%"></div>
+    <div class="tblwrap" style="max-height:none"><table>
+      <thead><tr><th>الصنف</th><th class="n">الكمية</th><th style="width:1%"></th></tr></thead>
+      <tbody>${pending.length? (()=>{ const seen=new Set();
+        const when = r => r.createdAt?new Date(r.createdAt).toLocaleString(LANG==='en'?'en-GB':'ar-EG',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+        const info = r => [r.supplier?`<b>${esc(r.supplier)}</b>`:'<span>من غير مورد</span>', r.note?esc(r.note):'', esc(r.requestedBy||''), when(r)].filter(Boolean).join(' · ');
+        const btns = (act,attr,small) => ROLE==='owner'
+          ? `<div class="prbtns"><button class="btn sm g" data-act="${act}" ${attr} data-decision="approved">${small?'موافقة':'موافقة على الكل'}</button><button class="btn sm danger" data-act="${act}" ${attr} data-decision="rejected">${small?'رفض':'رفض الكل'}</button></div>`
+          : '<span class="hint">مستني صاحب النظام</span>';
+        return pending.map(r=>{
+          const g = r.groupId ? pending.filter(x=>x.groupId===r.groupId) : [r];
+          const grouped = g.length>1;
+          let head='';
+          if(grouped && !seen.has(r.groupId)){ seen.add(r.groupId);
+            head=`<tr class="catrow"><td colspan="2"><div>طلب شراء · ${g.length} صنف</div><div class="hint" style="font-weight:400;margin-top:2px">${info(r)}</div></td>
+              <td style="white-space:nowrap">${btns('pur-decide-group',`data-g="${r.groupId}"`,false)}</td></tr>`; }
+          return head+`<tr>
+            <td><div class="iname">${esc(r.itemName)}</div>${grouped?'':`<div class="hint" style="margin-top:2px">${info(r)}</div>`}</td>
+            <td class="n" style="white-space:nowrap">${prQtyLabel(r)}</td>
+            <td style="white-space:nowrap">${btns('pur-decide',`data-id="${r.id}"`,true)}</td></tr>`; }).join(''); })()
+        : `<tr><td colspan="3" class="empty">مفيش طلبات محتاجة موافقة</td></tr>`}</tbody>
+    </table></div>
+  </div>
 
   ${smartOrderPanel()}
 
+  ${prReadyPanels()}
   <details class="panel" style="overflow:visible;position:relative;z-index:5"${PR_CART.length?' open':''}>
     <summary style="cursor:pointer;padding:12px 14px;font-weight:700">✍️ طلب يدوي (الطريقة القديمة) ${ROLE==='owner'?`<button class="btn sm" data-act="pk-open" style="margin-inline-start:8px">📦 وحدات الكرتونة</button>`:''}</summary>
     <div class="pad">
@@ -9569,32 +9620,9 @@ function viewPurchaseRequests(){
     </div>
   </details>
 
-  ${prReadyPanels()}
-  <div class="panel"${pending.length||q?'':' hidden'}>
-    <h2>طلبات محتاجة موافقة <em>${pending.length}</em></h2>
-    <div class="pad"><input type="text" class="grow" id="q" placeholder="دور باسم الصنف…" value="${esc(ui.q||'')}" style="width:100%"></div>
-    <div class="tblwrap" style="max-height:none"><table>
-      <thead><tr><th>الصنف</th><th class="n">الكمية</th><th style="width:1%"></th></tr></thead>
-      <tbody>${pending.length? (()=>{ const seen=new Set();
-        const when = r => r.createdAt?new Date(r.createdAt).toLocaleString(LANG==='en'?'en-GB':'ar-EG',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-        const info = r => [r.supplier?`<b>${esc(r.supplier)}</b>`:'<span>من غير مورد</span>', r.note?esc(r.note):'', esc(r.requestedBy||''), when(r)].filter(Boolean).join(' · ');
-        const btns = (act,attr,small) => ROLE==='owner'
-          ? `<div class="prbtns"><button class="btn sm g" data-act="${act}" ${attr} data-decision="approved">${small?'موافقة':'موافقة على الكل'}</button><button class="btn sm danger" data-act="${act}" ${attr} data-decision="rejected">${small?'رفض':'رفض الكل'}</button></div>`
-          : '<span class="hint">مستني صاحب النظام</span>';
-        return pending.map(r=>{
-          const g = r.groupId ? pending.filter(x=>x.groupId===r.groupId) : [r];
-          const grouped = g.length>1;
-          let head='';
-          if(grouped && !seen.has(r.groupId)){ seen.add(r.groupId);
-            head=`<tr class="catrow"><td colspan="2"><div>طلب شراء · ${g.length} صنف</div><div class="hint" style="font-weight:400;margin-top:2px">${info(r)}</div></td>
-              <td style="white-space:nowrap">${btns('pur-decide-group',`data-g="${r.groupId}"`,false)}</td></tr>`; }
-          return head+`<tr>
-            <td><div class="iname">${esc(r.itemName)}</div>${grouped?'':`<div class="hint" style="margin-top:2px">${info(r)}</div>`}</td>
-            <td class="n" style="white-space:nowrap">${prQtyLabel(r)}</td>
-            <td style="white-space:nowrap">${btns('pur-decide',`data-id="${r.id}"`,true)}</td></tr>`; }).join(''); })()
-        : `<tr><td colspan="3" class="empty">مفيش طلبات محتاجة موافقة</td></tr>`}</tbody>
-    </table></div>
-  </div>
+  `:''}
+  ${T==='recv'?(nAw?prAwaitingPanel():'<div class="panel"><div class="pad"><div class="empty">✅ مفيش طلبات مستنية توصل دلوقتي.</div></div></div>'):''}
+  ${T==='track'?prTrackPanel()+`
 
   <details class="panel">
     <summary style="cursor:pointer;padding:12px 14px;font-weight:700">📜 سجل الطلبات اللي اتقفلت <em>${others.length}</em></summary>
@@ -9612,7 +9640,8 @@ function viewPurchaseRequests(){
         <td style="font-size:12px">${(r.fulfilledAt||r.decidedAt||r.createdAt)?new Date(r.fulfilledAt||r.decidedAt||r.createdAt).toLocaleString(LANG==='en'?'en-GB':'ar-EG'):'-'}</td>
       </tr>`;}).join('') : `<tr><td colspan="6" class="empty">لسه مفيش سجل</td></tr>`}</tbody>
     </table></div>
-  </details>`;
+  </details>
+  `:''}`;
 }
 
 /* ================= استعادة/استيراد وارد بالجملة (لاسترجاع الفواتير المفقودة) ================= */
@@ -13974,6 +14003,7 @@ async function _act(a,d){
     ui.modal=null; ui.soAdd=null; toast(`اتضاف ${n} صنف لطلب ${P.sup}`); return render(); }
   if(a==='so-add-extra'){ const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}}); const r=smartOrderRow(item(d.id),true,d.s); if(!r) return;
     if(!SO.extra.includes(d.id)) SO.extra.push(d.id); SO.sup[d.id]=d.s; SO.qty[d.id]=String(r.qty); delete SO.off[d.id]; return render(); }
+  if(a==='pr-tab'){ ui.prTab=d.t; return render(); }
   if(a==='so-pick'){ (ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}})).pick=d.s; return render(); }
   if(a==='so-step'||a==='so-skip'||a==='so-unskip'||a==='so-edit'){ const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
     if(a==='so-edit'){ SO.edit=SO.edit||{}; SO.edit[d.s]=!SO.edit[d.s]; return render(); }
