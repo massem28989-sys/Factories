@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '02-12 · 11:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '02-12 · 12:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -4443,7 +4443,7 @@ function finMonthExport(){
   const pr=m=>{ const p=(m.price!=null&&m.price!=='')?+m.price:NaN; return isFinite(p)&&p>0?p:(+(item(m.itemId)||{}).price||0); };
   const val=m=>n2((+m.qty||0)*pr(m));
   const catOf=id=>((item(id)||{}).cat)||'بدون قسم';
-  const MV=S.moves.filter(inR); const per=(FIN.from||FIN.to)?`${FIN.from||'أول الشهر'} → ${FIN.to||'آخر الشهر'}`:periodLabel(S.period);
+  const MV=finMoves().filter(inR); const per=(FIN.from||FIN.to)?`${FIN.from||'أول الشهر'} → ${FIN.to||'آخر الشهر'}`:periodLabel(FIN.cm?FIN.cm.period:S.period);
   const fac=(FACTORIES.find(f=>f.id===FACTORY)||{}).name||FACTORY;
   // الفروع × الأقسام
   const BR={}, CATS=new Set(); const det=[];
@@ -4511,15 +4511,27 @@ function finMonthExport(){
 }
 /* ================= التقرير المالي (تكاليف — مفيش أسعار بيع في نظام المصانع) ================= */
 let FIN = { from:'', to:'' };
+// شهر مقفول: حركاته بتتسحب من القاعدة للعرض بس (من غير ما تلمس الشهر الحالي)
+function finMoves(){ return FIN.cm ? FIN.cm.moves : S.moves; }
+async function finLoadMonth(P){
+  if(!P || P===S.period){ FIN={from:'',to:''}; return render(); }
+  if(!DB.on) return toast('لازم تكون متصل بالقاعدة عشان تفتح شهر مقفول',1);
+  toast('بيحمّل حركات '+periodLabel(P)+'…');
+  try{ const mv=await sbAll('stock_moves?'+fEq()+'&period=eq.'+encodeURIComponent(P)+'&select=id,dir,item_id,qty,price,party,reason,move_date,run_id',{prefer:'return=representation'})||[];
+    FIN={from:'',to:'',cm:{period:P, moves:mv.map(m=>({id:m.id,dir:m.dir,itemId:m.item_id,qty:+m.qty,price:+m.price,party:m.party,reason:m.reason,date:m.move_date,runId:m.run_id||undefined}))}};
+    if(!FIN.cm.moves.length) toast('مفيش حركات محفوظة للشهر ده',1); render(); }
+  catch(e){ toast('ما قدرتش أحمّل الشهر — جرّب تاني',1); } }
 function financeData(){
   const inRange = m => (!FIN.from || m.date>=FIN.from) && (!FIN.to || m.date<=FIN.to);
-  const moves = S.moves.filter(inRange);
+  const moves = finMoves().filter(inRange);
   const priceOf = id => { const it=item(id); return it? (+it.price||0) : 0; };
   const isProd = p => String(p||'').startsWith('إنتاج تلقائي');
   const isSettle = (m) => m.reason==='تسوية جرد' || isSettleParty(m.party);
 
-  const openingValue = n2(S.items.reduce((s,i)=>s+openingValueOf(i),0));
-  const closingValue = n2(S.items.reduce((s,i)=>s+calc(i).book*(+i.price||0),0));
+  let openingValue = n2(S.items.reduce((s,i)=>s+openingValueOf(i),0));
+  let closingValue = n2(S.items.reduce((s,i)=>s+calc(i).book*(+i.price||0),0));
+  if(FIN.cm){ const C=(S.closed||[]).slice().sort((a,b)=>String(a.period).localeCompare(String(b.period))); const k=C.findIndex(c=>c.period===FIN.cm.period);
+    closingValue=n2(+((C[k]||{}).value)||0); openingValue=n2(k>0?+(C[k-1].value)||0:0); }
 
   // الوارد: مشتريات من موردين/مصانع، إنتاج داخلي، وتسويات زيادة
   let purchases=0, produced=0, settleIn=0; const bySupplier={};
@@ -4570,7 +4582,10 @@ function viewFinance(){
 
   return `
   <div class="panel"><div class="pad">
-    <div class="hint">تقرير <b>تكاليف</b> للفترة ${periodLabel(S.period)}. نظام المصانع مفيهوش أسعار بيع، فمفيش حساب ربح هنا — الأرقام دي تكلفة اللي دخل وخرج.
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><b>الشهر:</b>
+      <select onchange="finLoadMonth(this.value)" style="min-width:170px"><option value="${esc(S.period)}">${periodLabel(S.period)} (الحالي)</option>${(S.closed||[]).slice().sort((a,b)=>String(b.period).localeCompare(String(a.period))).map(c=>`<option value="${esc(c.period)}" ${FIN.cm&&FIN.cm.period===c.period?'selected':''}>${periodLabel(c.period)} — مقفول</option>`).join('')}</select>
+      ${FIN.cm?`<span class="chip a">بتتفرج على شهر مقفول — ${FIN.cm.moves.length} حركة</span>`:''}</div>
+    <div class="hint">تقرير <b>تكاليف</b> للفترة ${periodLabel(FIN.cm?FIN.cm.period:S.period)}. نظام المصانع مفيهوش أسعار بيع، فمفيش حساب ربح هنا — الأرقام دي تكلفة اللي دخل وخرج.
       المنصرف متقيّم بسعر الصنف <b>الحالي</b> في الكارت.${hasFilter?'':' الأرصدة (أول وآخر المدة) بتتحسب للفترة كلها بغض النظر عن فلتر التاريخ.'}</div>
     <div class="bar" style="margin-top:10px;flex-wrap:wrap">
       <label class="hint">من</label><input type="date" id="fin-from" value="${esc(FIN.from)}">
@@ -13615,7 +13630,7 @@ async function _act(a,d){
     const el=document.createElement('a'); el.href=url; el.download=`${isIn?'وارد':'منصرف'}-${S.period}.csv`; el.click(); URL.revokeObjectURL(url);
     return toast('تم التصدير');
   }
-  if(a==='fin-clear'){ FIN={from:'',to:''}; return render(); }
+  if(a==='fin-clear'){ FIN={from:'',to:'',cm:FIN.cm}; return render(); }
   if(a==='fin-month-xlsx'){ return finMonthExport(); }
   if(a==='fin-export'){
     const d=financeData(); const out=[];
