@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '02-12 · 11:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '02-12 · 11:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8147,7 +8147,7 @@ function smartOrderRow(it, forced, supOverride, soonOnly){
   if(it.packSize>0 && it.packUnit && qty>0){ const packs=Math.ceil(qty/it.packSize); qty=n2(packs*it.packSize); packNote=`${packs} ${it.packUnit}`; orderQty=packs; orderUnit=it.packUnit; orderSize=+it.packSize; }
   else if(qty>0) qty=soNice(it,qty);
   if(!forced && !(qty>0)) return null;
-  return { it, book, open, use:U.perDay, days:U.days, daysLeft, qty, packNote, orderQty, orderUnit, orderSize, supplier:sup0, forced:!!forced };
+  return { it, book, open, use:U.perDay, days:U.days, daysLeft, qty, packNote, orderQty, orderUnit, orderSize, supplier:sup0, forced:!!forced, target, tDays:cyc+C.lead };
 }
 function smartOrderList(){
   const SO=ui.so||(ui.so={extra:[], qty:{}, sup:{}, off:{}});
@@ -8183,16 +8183,7 @@ function soCards(){
   const rows=smartOrderList(); const by=new Map(); const add=(sup,r)=>{ (by.get(sup)||by.set(sup,[]).get(sup)).push(r); };
   rows.forEach(r=>add(r.supplier||'',r));
   const T=today(), d0=new Date(T); d0.setDate(d0.getDate()-14); const from=ymdLocal(d0);
-  // الموردين اليوميين: كل الأصناف اللي بتتجاب منهم عادة
-  const dailySups=S.suppliers.filter(soIsDaily);
-  for(const sup of dailySups){ const have=new Set((by.get(sup)||[]).map(r=>r.it.id));
-    (by.get(sup)||[]).forEach(r=>{ if(SO.qty[r.it.id]!==undefined) return; const u=soUsual(r.it.id); if(u>0){ r.qty=soNice(r.it,u); r.usual=true; r.on=!SO.off[r.it.id]; } });
-    const C0=prCfg(), enough=C0.cover+C0.lead; // صنف رصيده يكفي أكتر من كده مش محتاج يتطلب النهارده حتى لو المورد يومي
-    const recent=new Set((PURCHASE_REQUESTS||[]).filter(r=>r.supplier===sup && String(r.createdAt||'').slice(0,10)>=from).map(r=>r.itemId));
-    for(const it of S.items){ if(have.has(it.id) || isUntracked(it.id) || activeRecipeOf(it.id)) continue; if(lastSupplierOf(it.id)!==sup || !recent.has(it.id)) continue;
-      if(openOrderedQty(it.id)>0) continue;
-      const r=smartOrderRow(it,true,sup); if(!r) continue; if(r.daysLeft!=null && r.daysLeft>enough && !SO.extra.includes(it.id)) continue; r.usual=true; const u=soUsual(it.id); if(u>0) r.qty=soNice(it,u);
-      if(SO.qty[it.id]!==undefined) r.qty=+SO.qty[it.id]||0; r.on=!SO.off[it.id] && r.qty>0; add(sup,r); } }
+  // ملحوظة: «زي العادة» اتشال — كان بيطلب نفس الكمية كل يوم حتى لو الرصيد + اللي جاي كفاية. دلوقتي كل صنف = اللي ناقص بس عشان يكفي لحد التوريد الجاي.
   const cards=[...by.entries()].map(([sup,list])=>{ list.sort((a,b)=>(a.daysLeft==null?99:a.daysLeft)-(b.daysLeft==null?99:b.daysLeft));
     const on=list.filter(r=>r.on); return { sup, list, on, daily:soIsDaily(sup), val:on.reduce((t,r)=>t+r.qty*(+r.it.price||0),0),
       urg:Math.min(...list.map(r=>r.daysLeft==null?99:r.daysLeft)) }; });
@@ -8207,7 +8198,7 @@ function smartOrderPanel(){
   const rowHtml=(r,c)=>{ const it=r.it, U=soDU(it), shown=U.size>1?n2(r.qty/U.size):r.qty;
     const dl=r.daysLeft==null?'':(r.daysLeft<1?'<b style="color:var(--red)">خلص تقريبًا</b>':`يكفي ${fmt(r.daysLeft)} يوم`);
     return `<div class="so-row${r.on?'':' off'}">
-      <div class="so-nm"><b>${esc(it.name)}</b><div class="hint">الرصيد ${fmt(r.book)} ${esc(it.unit||'')}${dl?' · '+dl:''}${r.open>0?` · جاي ${fmt(r.open)}`:''}${r.usual?' · زي العادة':''}</div></div>
+      <div class="so-nm"><b>${esc(it.name)}</b><div class="hint">${r.use>0?`بيتصرف ${fmt(n2(r.use))} في اليوم · محتاج يكفي ${r.tDays} يوم = ${fmt(n2(r.target))} · `:''}عندك ${fmt(r.book)}${r.open>0?` + جاي ${fmt(r.open)}`:''} ${esc(it.unit||'')}${dl?' · '+dl:''}</div></div>
       ${SO.edit[c.sup]?`<select data-so-sup="${it.id}" style="max-width:130px;font-size:12.5px"><option value="">— المورد —</option>${sups.map(x=>`<option${x===r.supplier?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
       <div class="so-q"><button class="btn sm" data-act="so-step" data-id="${it.id}" data-v="-1" ${r.on?'':'disabled'}>−</button>
         <input type="number" step="any" min="0" inputmode="decimal" data-so-qd="${it.id}" data-size="${U.size}" value="${r.on?shown:''}" placeholder="0">
@@ -8269,7 +8260,7 @@ function smartOrderPanel(){
   <div class="panel" style="border:2px solid var(--brand)">
     <h2>🛒 قايمة الطلب <em>${cards.reduce((t,c)=>t+c.on.length,0)}</em></h2>
     <div class="pad" style="padding-top:0">
-      <div class="hint" style="margin-bottom:10px;line-height:1.8">كارت لكل مورد بالكميات المقترحة (متقرّبة للكرتونة). راجع الأرقام، و<b>دوس «ابعت واتساب»</b> — الطلب بيتعمل ويتبعت للمورد في دوسة واحدة.</div>
+      <div class="hint" style="margin-bottom:10px;line-height:1.8">هنا بس الأصناف اللي <b>هتخلص قبل التوريد الجاي</b>. الكمية = اللي ناقص عشان المخزن يكفي لحد التوريد الجاي — والرصيد + اللي جاي في الطريق محسوبين. مش محتاج تحسب حاجة: راجع و<b>دوس «ابعت واتساب»</b>.</div>
       ${sentT.length?`<div style="margin-bottom:10px;font-size:13.5px;color:#2E6B1F">✓ اتبعت النهارده لـ: ${sentT.map(esc).join('، ')}</div>`:''}
       ${cards.length?(()=>{ let sel=cards.find(c=>c.sup===SO.pick); if(!sel){ sel=cards[0]; SO.pick=sel.sup; }
         return `<div class="so-split"><div class="so-side">${cards.map(c=>{ const red=c.list.some(r=>r.on&&r.daysLeft!=null&&r.daysLeft<1);
