@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '03-12 · 22:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '04-12 · 01:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -1594,6 +1594,12 @@ function markAutoRuns(){ const au=new Set(), ne=new Set(); (S.moves||[]).forEach
   (S.runs||[]).forEach(r=>{ if(au.has(r.id)) r.auto=true; if(ne.has(r.id)) r.nested=true; }); }
 // Supabase بيرجّع 1000 صف بالكتير في الطلب الواحد — فلازم نجيب على صفحات، وإلا الحركات الزيادة عن 1000 بتختفي من الشاشة والأرصدة بتتحسب غلط
 // سجل التشغيلات لازم يطابق حركات الإنتاج نفسها: أي runId موجود في الحركات ومالوش تشغيلة بنعيد بناءها منه
+// 🔁 الحركات هي الأصل: كمية التشغيلة في السجل = اللي دخل المخزن فعلًا من حركاتها. بيتظبط لوحده (من غير ما يغيّر أي رصيد)
+// السبب: جهاز فاتح من بدري (مثلًا التابلت) كان بيكتب نسخته القديمة من سجل التشغيلات فوق السجل الأحدث، فالفرق يرجع تاني
+let RUN_SIG=new Map(), RUN_SIG_P=null; const runSig=r=>JSON.stringify([r.date,r.name,+r.batches||0,+r.outQty||0,+r.cost||0]);
+function runsSyncFromMoves(){ const by=new Map(); (S.moves||[]).forEach(m=>{ if(m.runId && m.dir==='in' && !isByMove(m)) by.set(m.runId, r4((by.get(m.runId)||0)+(+m.qty||0))); });
+  let n=0; (S.runs||[]).forEach(r=>{ if(!by.has(r.id)) return; const q=by.get(r.id), o=+r.outQty||0; if(Math.abs(o-q)<=Math.max(0.0005,q*0.0001)) return;
+    const k=o>0?q/o:0; if(k){ r.cost=n2((+r.cost||0)*k); r.batches=r4((+r.batches||0)*k); } r.outQty=q; n++; }); return n; }
 function rebuildRunsFromMoves(){
   S.runs=S.runs||[]; const have=new Set(S.runs.map(r=>r.id)); const g=new Map();
   S.moves.forEach(m=>{ if(!m.runId || have.has(m.runId)) return; const e=g.get(m.runId)||{ins:[],outs:[]}; (isByMove(m)?(e.byp=e.byp||[]):(m.dir==='in'?e.ins:e.outs)).push(m); g.set(m.runId,e); });
@@ -2349,9 +2355,25 @@ async function pushAll(quiet){
     }
     if(!runsSafe){ errors.push('التشغيلات: اتأجّل الحفظ لنفس السبب — راجع الاتصال وحاول تاني.'); }
     else {
-      await sb('stock_runs?'+fEq()+'&period=eq.'+encodeURIComponent(P),{method:'DELETE'});
-      if((S.runs||[]).length) await sb('stock_runs',{method:'POST',body:S.runs.map((r,i)=>({
-        id:r.id||(F+'-'+P+'-'+i),factory:F,period:P,run_date:r.date,name:r.name,batches:+r.batches||0,out_qty:+r.outQty||0,cost:+r.cost||0}))});
+      runsSyncFromMoves();
+      if(RUN_SIG_P!==P){ RUN_SIG=new Map(); RUN_SIG_P=P; } // شهر جديد: ما نلمسش تشغيلات الشهر اللي فات
+      const toRun=(r,i)=>({id:r.id||(F+'-'+P+'-'+i),factory:F,period:P,run_date:r.date,name:r.name,batches:+r.batches||0,out_qty:+r.outQty||0,cost:+r.cost||0});
+      (S.runs||[]).forEach((r,i)=>{ if(!r.id) r.id=F+'-'+P+'-'+i; });
+      let ok=false;
+      if(RUN_SIG.size || !(S.runs||[]).length){ try{
+        // بنرفع بس التشغيلات اللي اتغيرت على الجهاز ده، ونمسح بس اللي اتمسحت من هنا — جهاز قديم ما يقدرش يرجّع أرقام قديمة
+        const ch=(S.runs||[]).filter(r=>RUN_SIG.get(r.id)!==runSig(r));
+        for(let i=0;i<ch.length;i+=300) await sb('stock_runs',{...UPSERT,body:ch.slice(i,i+300).map(toRun)});
+        ch.forEach(r=>RUN_SIG.set(r.id,runSig(r)));
+        const keep=new Set((S.runs||[]).map(r=>r.id)); const gone=[...RUN_SIG.keys()].filter(id=>!keep.has(id));
+        for(let i=0;i<gone.length;i+=100){ const list=gone.slice(i,i+100).map(x=>'"'+String(x).replace(/"/g,'')+'"').join(','); await sb('stock_runs?'+fEq()+'&id=in.('+encodeURIComponent(list)+')',{method:'DELETE'}); }
+        gone.forEach(id=>RUN_SIG.delete(id)); ok=true;
+      }catch(e){ if(!/unique|exclusion|42P10|conflict/i.test(e.message)) throw e; } }
+      if(!ok){
+        await sb('stock_runs?'+fEq()+'&period=eq.'+encodeURIComponent(P),{method:'DELETE'});
+        if((S.runs||[]).length) await sb('stock_runs',{method:'POST',body:S.runs.map(toRun)});
+        RUN_SIG=new Map((S.runs||[]).map(r=>[r.id,runSig(r)]));
+      }
     }
   }catch(e){ errors.push('التشغيلات: '+e.message); }
 
@@ -2418,8 +2440,9 @@ async function pullAll(silent){
     REC_SIG.clear(); S.recipes.forEach(r=>REC_SIG.set(r.id, recSig(r)));
     const rn=await sbAll('stock_runs?'+fEq()+'&period=eq.'+encodeURIComponent(period)+'&select=*',{prefer:'return=representation'})||[];
     S.runs=rn.map(r=>({id:r.id,date:r.run_date,name:r.name,batches:+r.batches,outQty:+r.out_qty,cost:+r.cost}));
+    RUN_SIG=new Map(S.runs.map(r=>[r.id,runSig(r)])); RUN_SIG_P=period;
     markAutoRuns();
-    if(rebuildRunsFromMoves()) setTimeout(()=>{ saveTx(); }, 500);
+    if(rebuildRunsFromMoves() | runsSyncFromMoves()) setTimeout(()=>{ saveTx(); }, 500);
     const pd=await sb('stock_periods?'+fEq()+'&select=*&order=period',{prefer:'return=representation'})||[];
     S.closed=pd.map(p=>({period:p.period,value:+p.value,date:p.closed_at,items:p.snapshot||[]}));
     if(ROLE!=='manager'){ await saveMain(); await saveTx(); await sset(KEY_HIST,{periods:S.closed}); }
@@ -13086,7 +13109,7 @@ function recipeStaleRuns(r){
   const res=[];
   by.forEach((e,id)=>{ const om=e.ins.find(m=>m.itemId===r.outItemId); if(!om) return; { const sc=(S.recipeSince||{})[r.id]; if(sc && String(om.date)<sc) return; } // قبل تاريخ تبديل خامة: التشغيلة اتعملت بالخامة القديمة فعلًا
     const run=(S.runs||[]).find(x=>x.id===id); if(run && run.name && run.name!==r.name) return;
-    const b=(+om.qty||0)/r.outQty; const exp=new Map(mainLines(r).filter(l=>!isUntracked(l.itemId)).map(l=>[l.itemId,n2(l.qty*b)])); const got=new Map();
+    const b=(+om.qty||0)/r.outQty; const exp=new Map(); mainLines(r).filter(l=>!isUntracked(l.itemId)).forEach(l=>exp.set(l.itemId, n2((exp.get(l.itemId)||0)+l.qty*b))); const got=new Map(); // نفس الخامة مكتوبة مرتين في الوصفة ← تتجمع (كانت بتاخد آخر سطر بس فالتنبيه ما يختفيش)
     e.outs.forEach(m=>{ if(!isUntracked(m.itemId)) got.set(m.itemId,n2((got.get(m.itemId)||0)+(+m.qty||0))); });
     // 🔀 اللي اتسحب من البديل (زيادة عن نصيبه في الوصفة) يتحسب على الأساسي
     altRev().forEach((a,k)=>{ if(!got.has(k) || !exp.has(a.p)) return; const ex=n2(got.get(k)-(exp.get(k)||0)); if(ex>0.005){ got.set(k, n2(got.get(k)-ex)); got.set(a.p, n2((got.get(a.p)||0)+ex/a.f)); } });
@@ -16035,7 +16058,7 @@ async function boot(){
       const typing = document.activeElement && document.activeElement.hasAttribute('data-count');
       // كان التحديث التلقائي مقصور على تبويب الجرد بس — وسّعناه لكل الشاشات اللي بتعتمد على بيانات حية
       // (وارد، منصرف، طلبيات الفروع، استلام من مصانع) عشان صاحب النظام يشوف أي حركة يسجّلها المدير من غير ما يعمل ريفريش يدوي
-      const liveTabs = ['count','in','out','branchorders','inbox','dailystock','korders','purchase'];
+      const liveTabs = ['count','in','out','branchorders','inbox','dailystock','korders','purchase','prod'];
       // لو المستخدم واقف في أي خانة (بيختار صنف أو بيكتب كمية/سعر) ما نحدّثش الشاشة خالص — كانت بتمسح الصنف اللي اختاره
       const ae=document.activeElement, inField = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && ae.id!=='lang-select';
       if(liveTabs.includes(tab) && !typing && !inField && !SUBMITTING && !DB.busy && !DB.dirty && !ui.modal){
