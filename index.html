@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '02-12 · 12:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '03-12 · 10:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6318,6 +6318,74 @@ function viewBranchOrders(){
 
 
 /* أصناف فرق التقييم: الوارد بتاعها اتسجل بسعر غير سعر الكارت */
+/* ===== 🩺 تطوير الجرد (ديسمبر): «لقيت كمية تانية» + فحص الجرد قبل الإقفال ===== */
+let CNT_ADDS=null; // سجل الإضافات {period, list:[{id,add,before,after,where,by,at}]}
+async function cntAddsLoad(){ if(CNT_ADDS && CNT_ADDS.period===S.period) return CNT_ADDS; CNT_ADDS={period:S.period,list:[]};
+  if(DB.on) try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.cnt_adds&select=v'); const v=r&&r[0]&&r[0].v; if(v&&v.period===S.period) CNT_ADDS={period:S.period,list:v.list||[]}; }catch(e){}
+  return CNT_ADDS; }
+function cntAddModal(id){ const it=item(id); if(!it) return ''; const c=calc(it); const hasPack=+it.packSize>0; const mode=cntMode(it); const F=mode==='pack'?+it.packSize:1;
+  const U=mode==='pack'?(it.packUnit||'عبوة'):it.unit;
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:440px"><h3>➕ لقيت كمية تانية — ${esc(it.name)}</h3><div class="pad">
+    <div class="hint" style="margin-bottom:10px;line-height:1.8">لو عدّيت الصنف ده ولقيت منه كمية في مكان تاني (فريزر تاني، مخزن، رف) — اكتبها هنا وهتتجمع على اللي مكتوب، <b>مش هتمسحه</b>.</div>
+    <div style="margin-bottom:10px">المكتوب دلوقتي: <b>${c.has?fmt(n2(c.real/F))+' '+esc(U):'لسه ما اتعدّش (صفر)'}</b></div>
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+      <input id="ca-q" type="number" step="any" inputmode="decimal" placeholder="الكمية الزيادة" style="flex:1;font-size:16px;padding:8px" autofocus>
+      ${hasPack?`<select id="ca-u" style="width:96px;padding:7px"><option value="${+it.packSize}" ${mode==='pack'?'selected':''}>${esc(it.packUnit||'عبوة')}</option><option value="1" ${mode==='base'?'selected':''}>${esc(it.unit)}</option></select>`:`<span class="chip">${esc(it.unit)}</span><input type="hidden" id="ca-u" value="1">`}
+    </div>
+    <input id="ca-w" type="text" placeholder="لقيتها فين؟ (اختياري — مثلًا: فريزر 2)" style="width:100%;padding:7px;margin-bottom:12px">
+    <div style="display:flex;gap:8px"><button class="btn p" data-act="cnt-add-save" data-id="${esc(id)}">➕ ضيفها على الجرد</button><button class="btn" data-close="1">إلغاء</button></div>
+  </div></div></div>`; }
+async function cntAddSave(id){ const it=item(id); if(!it) return; const q=+((document.getElementById('ca-q')||{}).value); const F=+((document.getElementById('ca-u')||{}).value)||1;
+  const where=((document.getElementById('ca-w')||{}).value||'').trim();
+  if(!q||!isFinite(q)) return toast('اكتب الكمية الزيادة',1);
+  const before=S.counts[id]!==undefined?+S.counts[id]:0, add=n2(q*F), after=n2(before+add);
+  if(after<0) return toast('الجرد كده هيبقى بالسالب',1);
+  S.counts[id]=after; COUNT_TOUCHED[id]=Date.now(); saveTx(); ui.modal=ui._cc?cntCheckModal():null; render();
+  const ok=await countSend(id,after); toast(ok?`اتضاف ${fmt(add)} ${it.unit} — الجرد بقى ${fmt(after)} ${it.unit}`:'اتضاف على الجهاز — هيتحفظ أول ما النت يرجع',!ok);
+  try{ await cntAddsLoad(); CNT_ADDS.list.unshift({id,name:it.name,unit:it.unit,add,before,after,where,by:(typeof chgWho==='function'?chgWho():ROLE),at:new Date().toISOString()});
+    CNT_ADDS.list=CNT_ADDS.list.slice(0,300); if(DB.on) await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'cnt_adds',v:CNT_ADDS}]}); }catch(e){} if(ui._cc && /فحص الجرد/.test(ui.modal||'')){ ui.modal=cntCheckModal(); render(); } }
+// المشاكل المحتملة في الجرد — نفس اللي حصل في جرد نوفمبر (كمون 265 بدل 26.5، بيض 4320 مكرر، أصناف اتنسيت…)
+function cntIssues(){ const val=(q,it)=>Math.abs(q*(+it.price||0)); const out={dec:[],dup:[],zero:[],miss:[],big:[]};
+  const byVal=new Map();
+  for(const it of S.items){ const c=calc(it); const p=+it.price||0;
+    if(!c.has){ if(c.book>0.0001 && val(c.book,it)>=20) out.miss.push({it,c}); continue; }
+    if(c.real===0 && c.book>0.0001 && val(c.book,it)>=20){ out.zero.push({it,c}); continue; }
+    if(c.real>0 && c.book>0){ const r=c.real/c.book;
+      for(const k of [10,100,1000]){ if(r>=k*0.75&&r<=k*1.35){ out.dec.push({it,c,sug:n2(c.real/k),k:'×'+k}); break; }
+        if(r<=1/(k*0.75)&&r>=1/(k*1.35)){ out.dec.push({it,c,sug:n2(c.real*k),k:'÷'+k}); break; } } }
+    if(c.real>=20 && !Number.isInteger(c.real/1000)){ const k=String(c.real); if(!byVal.has(k)) byVal.set(k,[]); byVal.get(k).push({it,c}); }
+    if(Math.abs(c.diff)>0.0001 && p) out.big.push({it,c,v:n2(c.diff*p)}); }
+  for(const [k,arr] of byVal) if(arr.length>1) out.dup.push({v:+k,arr});
+  const decIds=new Set(out.dec.map(x=>x.it.id));
+  out.big=out.big.filter(x=>!decIds.has(x.it.id)).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,10);
+  out.miss.sort((a,b)=>val(b.c.book,b.it)-val(a.c.book,a.it)); out.zero.sort((a,b)=>val(b.c.book,b.it)-val(a.c.book,a.it));
+  out.n=out.dec.length+out.dup.length+out.zero.length+out.miss.length; return out; }
+function cntCheckModal(){ const I=cntIssues(); ui._cc=1;
+  const row=(it,c,extra='')=>{ const mode=cntMode(it), F=mode==='pack'?+it.packSize:1, U=mode==='pack'?(it.packUnit||'عبوة'):it.unit;
+    return `<tr><td><b>${esc(it.name)}</b><div class="hint">${esc(it.cat||'')}</div></td><td class="n">${fmt(n2(c.book/F))} <span class="hint">${esc(U)}</span></td>
+      <td><div style="display:flex;gap:4px;align-items:center"><input type="number" step="any" class="cell${c.has?' filled':''}" data-count="${esc(it.id)}" data-row="cc" data-factor="${F}" value="${c.has?n2(c.real/F):''}" placeholder="—" style="width:90px">
+      <button class="btn sm" data-act="cnt-add-open" data-id="${esc(it.id)}" title="لقيت كمية تانية">➕</button></div></td>
+      <td class="n ${c.has&&c.diff<0?'neg':'pos'}">${c.has&&it.price?money(c.diff*it.price):'—'}</td><td>${extra}</td></tr>`; };
+  const tbl=(rows)=>`<div class="tblwrap"><table><thead><tr><th>الصنف</th><th>الدفتري</th><th>الفعلي (عدّل هنا)</th><th>قيمة الفرق</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const sec=(title,hint,rows,col)=>rows?`<div style="margin:14px 0 4px;font-weight:700;color:${col}">${title}</div><div class="hint" style="margin-bottom:6px">${hint}</div>${tbl(rows)}`:'';
+  const counted=S.items.filter(it=>S.counts[it.id]!==undefined).length;
+  const adds=(CNT_ADDS&&CNT_ADDS.period===S.period)?CNT_ADDS.list:[];
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:860px"><h3>🩺 فحص الجرد — ${periodLabel(S.period)}</h3><div class="pad">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <span class="chip ${I.n?'a':'g'}">${I.n?`${I.n} ملاحظة محتاجة نظرة`:'✓ مفيش حاجة غريبة'}</span>
+      <span class="chip">${counted} من ${S.items.length} صنف اتعدّوا</span>${adds.length?`<span class="chip b">➕ ${adds.length} إضافة اتعملت</span>`:''}</div>
+    <div class="hint">عدّل الرقم في الخانة مباشرة — بيتحفظ على طول والقايمة بتتحدث. اللي شايفه صح سيبه.</div>
+    ${sec('🔢 غالبًا العلامة العشرية غلط','الرقم أكبر أو أصغر من الدفتري بحوالي 10 أو 100 مرة — زي «265» بدل «26.5». لو فعلًا غلط اكتب الرقم المقترح.',
+      I.dec.map(x=>row(x.it,x.c,`<span class="chip a">${x.k}</span> المقترح: <button class="btn sm" data-act="cnt-fix" data-id="${esc(x.it.id)}" data-v="${x.sug}">${fmt(x.sug)} ${esc(x.it.unit)}</button>`)).join(''),'#B36B00')}
+    ${sec('👯 نفس الرقم مكتوب لأكتر من صنف','غالبًا الرقم اتنقل من صنف للتاني بالغلط (زي البيض 4,320 للصنفين). اتأكد إن كل واحد اتعدّ لوحده.',
+      I.dup.map(g=>g.arr.map((x,i)=>row(x.it,x.c,i?'':`<span class="chip a">${fmt(g.v)} × ${g.arr.length}</span>`)).join('')).join(''),'#B36B00')}
+    ${sec('0️⃣ اتكتب صفر والدفتري فيه رصيد','اتأكد إنه خلص فعلًا ومش في مكان تاني (فريزر/مخزن). لو لقيته دوس ➕.',I.zero.map(x=>row(x.it,x.c)).join(''),'var(--red)')}
+    ${sec('⬜ لسه ما اتعدّش','لو قفلت كده هياخد رصيده الدفتري زي ما هو.',I.miss.map(x=>row(x.it,x.c)).join(''),'var(--blue)')}
+    ${sec('💰 أكبر 10 فروق بالقيمة','مش لازم يكونوا غلط — بس دول اللي بيأثروا على الرقم النهائي، بص عليهم بسرعة.',I.big.map(x=>row(x.it,x.c)).join(''),'inherit')}
+    ${adds.length?`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">➕ سجل الكميات اللي اتضافت (${adds.length})</summary><div class="tblwrap"><table><thead><tr><th>الصنف</th><th>اتضاف</th><th>كان → بقى</th><th>فين</th><th>مين / إمتى</th></tr></thead><tbody>
+      ${adds.map(a=>`<tr><td>${esc(a.name)}</td><td class="n pos">+${fmt(a.add)} ${esc(a.unit)}</td><td class="n">${fmt(a.before)} → ${fmt(a.after)}</td><td>${esc(a.where||'—')}</td><td class="hint">${esc(a.by||'')} · ${new Date(a.at).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" data-close="1">قفل</button></div>
+  </div></div></div>`; }
 function revalModal(){
   const rows=[];
   for(const it of S.items){ const p=+it.price||0; let v=0, zero=0, diffQ=0;
@@ -6395,6 +6463,7 @@ function viewCount(){
     <h2>ورقة الجرد <em>${t.counted} من ${t.total} صنف اتعدّوا</em>
       ${DB.on?`<span class="chip ${DB.err?'r':'b'}" style="margin-inline-start:auto">${DB.busy?'بيحدّث…':DB.err?'خطأ اتصال':'آخر تحديث من المدير: '+(DB.last||'—')}</span>
       <button class="btn sm" data-act="db-pull-quiet">تحديث دلوقتي</button>`:'<span style="margin-inline-start:auto"></span>'}
+      <button class="btn sm p" data-act="cnt-check">🩺 فحص الجرد${(()=>{const n=Object.keys(S.counts).length?cntIssues().n:0; return n?` <b style="background:#fff;color:#B36B00;border-radius:9px;padding:0 6px">${n}</b>`:'';})()}</button>
       <button class="btn sm" data-act="count-print-open">🖨️ طباعة ورقة الجرد</button>
       <button class="btn sm" data-act="count-reset" title="يمسح الأرقام المكتوبة في «الفعلي» عشان تبدأ جرد جديد">🧹 ابدأ جرد جديد</button>
       <button class="btn sm" data-act="fill-zero">اللي فاضي = صفر</button>
@@ -6419,6 +6488,7 @@ function viewCount(){
           <td>
             <div style="display:flex;gap:5px;align-items:center">
               <input type="number" step="any" class="cell${c.has?' filled':''}" data-count="${it.id}" data-row="${idx}" data-factor="${mode0==='pack'?factor0:1}" value="${shown0}" placeholder="—" style="flex:1;min-width:0">
+              <button class="btn sm" data-act="cnt-add-open" data-id="${esc(it.id)}" title="لقيت كمية تانية من الصنف ده في مكان تاني؟ ضيفها على المكتوب" style="padding:4px 7px">➕</button>
               ${hasPack0?`<select data-cntunit="${it.id}" style="width:80px;padding:4px;font-size:11.5px">
                   <option value="base" ${mode0==='base'?'selected':''}>${esc(it.unit)}</option>
                   <option value="pack" ${mode0==='pack'?'selected':''}>${esc(it.packUnit||'عبوة')}</option>
@@ -6454,7 +6524,8 @@ function viewCountManager(){
   return `${cntPendingBar()}
   <div class="panel"><div class="pad">
     <div class="hint">اكتب الكمية اللي عدّيتها فعليًا في المخزن قدام كل صنف. لما تخلص، دوس <b>«إرسال الجرد»</b> تحت. تقدر تدوس ↓ أو Enter بعد كل رقم عشان تنتقل للصنف اللي بعده.<br>
-    <b>الأصناف اللي ليها شدّ</b> (زي كرتونة = 12 حبة) تقدر تعد بالكرتونة مباشرة وتسيب النظام يحوّلها — بدّل الوحدة من القايمة جنب الخانة.</div>
+    <b>الأصناف اللي ليها شدّ</b> (زي كرتونة = 12 حبة) تقدر تعد بالكرتونة مباشرة وتسيب النظام يحوّلها — بدّل الوحدة من القايمة جنب الخانة.
+    <br><b>➕ لقيت كمية تانية من صنف في مكان تاني؟</b> دوس ➕ جنبه واكتب الزيادة بس — هتتجمع على المكتوب ومش هتمسحه.</div>
   </div></div>
   <div class="panel">
     <h2>جرد ${periodLabel(S.period)} <em>${t.counted} من ${t.total} صنف اتعدّوا</em>
@@ -6463,7 +6534,7 @@ function viewCountManager(){
       ${t.counted<t.total?`<button class="btn sm" data-act="fill-zero">اللي فاضي = صفر (${t.total-t.counted})</button>`:''}</span></h2>
     ${filterBar(false)}${locBar()}
     <div class="tblwrap"><table>
-      <thead><tr><th>الصنف</th><th>الوحدة</th><th style="width:210px">الفعلي</th></tr></thead>
+      <thead><tr><th>الصنف</th><th>الوحدة</th><th style="width:250px">الفعلي</th></tr></thead>
       <tbody>${(()=>{let lastCat=null; const CODE=cntByLoc()?locCodes():null; return list.map((it,idx)=>{const c=calc(it);
         const gk=cntGroupKey(it); const hdr = gk!==lastCat ? (lastCat=gk, `<tr class="catrow"><td colspan="3">${esc(gk)}</td></tr>`) : '';
         const hasPack = +it.packSize>0;
@@ -6476,6 +6547,7 @@ function viewCountManager(){
           <td>
             <div style="display:flex;gap:5px;align-items:center">
               <input type="number" step="any" class="cell${c.has?' filled':''}" data-count="${it.id}" data-row="${idx}" data-factor="${mode==='pack'?factor:1}" value="${shown}" placeholder="—" style="flex:1;min-width:0">
+              <button class="btn sm" data-act="cnt-add-open" data-id="${esc(it.id)}" title="لقيت كمية تانية من الصنف ده في مكان تاني؟ ضيفها على المكتوب" style="padding:4px 8px">➕</button>
               ${hasPack?`<select data-cntunit="${it.id}" style="width:86px;padding:5px;font-size:12px">
                   <option value="base" ${mode==='base'?'selected':''}>${esc(it.unit)}</option>
                   <option value="pack" ${mode==='pack'?'selected':''}>${esc(it.packUnit||'عبوة')}</option>
@@ -10547,6 +10619,7 @@ function bind(){
       const qty = (v===''||v===null) ? null : n2(+v * factor);
       if(qty===null) delete S.counts[id]; else S.counts[id]=qty; COUNT_TOUCHED[id]=Date.now();
       saveTx();
+      if(ui._cc && ui.modal) ui.modal=cntCheckModal();
       render();
       countSend(id, qty).then(ok=>{
         if(!ok && DB.on) toast('النت فيه مشكلة — الرقم محفوظ على الجهاز وهيتبعت لوحده أول ما يرجع. ما تقفلش الصفحة.',1);
@@ -10588,7 +10661,7 @@ function bind(){
     if(!isOwner()) return toast('مسح الوصفات لصاحب النظام بس',1);
     S.recipes=S.recipes.filter(r=>r.id!==b.dataset.delr); await saveMain(); render();});
   root.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{ui.modal=runModal(S.recipes.find(r=>r.id===b.dataset.run));render();});
-  root.querySelectorAll('[data-close]').forEach(el=>el.onclick=e=>{if(e.target===el){ui.modal=null;render();}});
+  root.querySelectorAll('[data-close]').forEach(el=>el.onclick=e=>{if(e.target===el){ui.modal=null;ui._cc=0;render();}});
   root.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{readLines();readRecipeHeader();ui.rlines.splice(+b.dataset.rdel,1);if(!ui.rlines.length)ui.rlines=[{itemId:'',qty:''}];ui.modal=recipeModal(ui.editingRecipe);render();});
   // لما تختار خامة في آخر صف، بيتفتح صف جديد فاضي لوحده — مش محتاج تدوس "+ خامة" كل مرة
   root.querySelectorAll('[data-rl]').forEach(inp=>{
@@ -15523,6 +15596,11 @@ async function _act(a,d){
     await saveTx(); toast('كل الأصناف الفاضية اتسجلت مطابقة'); return render();
   }
   if(a==='reval-open'){ ui.modal=revalModal(); return render(); }
+  if(a==='cnt-add-open'){ ui._cc=/فحص الجرد/.test(ui.modal||'')?1:0; ui.modal=cntAddModal(d.id); render(); setTimeout(()=>{const e=document.getElementById('ca-q'); if(e) e.focus();},50); return; }
+  if(a==='cnt-add-save'){ return cntAddSave(d.id); }
+  if(a==='cnt-check'){ await cntAddsLoad(); ui.modal=cntCheckModal(); return render(); }
+  if(a==='cnt-fix'){ const it=item(d.id); if(!it) return; const q=n2(+d.v); S.counts[d.id]=q; COUNT_TOUCHED[d.id]=Date.now(); saveTx(); ui.modal=cntCheckModal(); render();
+    const ok=await countSend(d.id,q); return toast(ok?`${it.name} بقى ${fmt(q)} ${it.unit}`:'اتعدّل على الجهاز — هيتحفظ أول ما النت يرجع',!ok); }
   if(a==='cnt-only'){ ui.only=d.v; render(); const t=document.querySelector('#only'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); return; }
   if(a==='count-reset'){
     const n=Object.keys(S.counts).length; if(!n) return toast('ورقة الجرد فاضية أصلًا');
@@ -15581,6 +15659,7 @@ async function _act(a,d){
     return;
   }
   if(a==='close-month'){
+    { const I=cntIssues(); if(I.n && !d.skipcheck && confirm(`🩺 قبل الإقفال: الفحص لقى ${I.n} ملاحظة في الجرد (رقم عشري غلط، رقم متكرر، صفر وليه رصيد، أو صنف ما اتعدّش).\n\nتفتح الفحص تبص عليهم الأول؟ (OK = افتح الفحص · Cancel = كمّل الإقفال)`)){ await cntAddsLoad(); ui.modal=cntCheckModal(); return render(); } }
     { const empty=S.items.filter(it=>S.counts[it.id]===undefined).length;
       if(!confirm(`إقفال ${periodLabel(S.period)}؟ الجرد الفعلي هيبقى أول المدة للشهر الجاي.`+
         (empty?`\n\n⚠️ فيه ${empty} صنف ما اتكتبلوش رقم في الجرد — هياخدوا رصيدهم الدفتري زي ما هو (مش صفر).\nلو دول مش موجودين فعلًا، دوس «إلغاء» ودوس «اللي فاضي = صفر» الأول.`:''))) return; }
@@ -15719,6 +15798,10 @@ async function _act(a,d){
     // قبل كده: كان بيعلّم DB.busy وبعدين يستدعي pushAll — وpushAll بيرجع على طول لو DB.busy شغال، فالزرار ما كانش بيعمل حاجة.
     // دلوقتي: الأرقام أصلًا بتتحفظ رقم رقم — هنا بنتأكد إن مفيش رقم مستني، وبنرفع أرقام الجهاز ده مرة كمان (احتياطي)، وبنبلّغ صاحب المصنع.
     if(ui.mgrBusy) return; if(!DB.on) return toast('مش متصل بالقاعدة — اتأكد من النت وجرّب تاني',1);
+    { const miss=S.items.filter(it=>S.counts[it.id]===undefined); const I=cntIssues(); const msg=[];
+      if(miss.length) msg.push(`⬜ ${miss.length} صنف لسه ما اتكتبلوش رقم (زي: ${miss.slice(0,4).map(i=>i.name).join('، ')})`);
+      if(I.dup.length) msg.push('👯 نفس الرقم مكتوب لأكتر من صنف:\n'+I.dup.slice(0,5).map(g=>`   ${fmt(g.v)} ← ${g.arr.map(x=>x.it.name).join(' + ')}`).join('\n'));
+      if(msg.length && !confirm('قبل الإرسال اتأكد:\n\n'+msg.join('\n\n')+'\n\nOK = ابعت كده · Cancel = ارجع أراجع')) return; }
     ui.mgrBusy=true; render();
     try{
       const mine=Object.keys(S.counts).filter(k=>(COUNT_TOUCHED[k]||0)>=COUNTS_LOADED_AT);
