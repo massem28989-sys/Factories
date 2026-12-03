@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '03-12 · 10:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '03-12 · 13:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6338,6 +6338,7 @@ function cntAddModal(id){ const it=item(id); if(!it) return ''; const c=calc(it)
 async function cntAddSave(id){ const it=item(id); if(!it) return; const q=+((document.getElementById('ca-q')||{}).value); const F=+((document.getElementById('ca-u')||{}).value)||1;
   const where=((document.getElementById('ca-w')||{}).value||'').trim();
   if(!q||!isFinite(q)) return toast('اكتب الكمية الزيادة',1);
+  if(cmParts(id).length){ const cur=n2(((CNTP.rows.__add||{}).q||{})[id]||0); ui.modal=ui._cc?cntCheckModal():null; await cmSet('__add',id,n2(cur+q*F)); ui.modal=ui._cc?cntCheckModal():ui.modal; render(); return toast(`اتضاف ${fmt(n2(q*F))} ${it.unit} — الإجمالي ${fmt(S.counts[id])} ${it.unit}`); }
   const before=S.counts[id]!==undefined?+S.counts[id]:0, add=n2(q*F), after=n2(before+add);
   if(after<0) return toast('الجرد كده هيبقى بالسالب',1);
   S.counts[id]=after; COUNT_TOUCHED[id]=Date.now(); saveTx(); ui.modal=ui._cc?cntCheckModal():null; render();
@@ -6386,6 +6387,127 @@ function cntCheckModal(){ const I=cntIssues(); ui._cc=1;
       ${adds.map(a=>`<tr><td>${esc(a.name)}</td><td class="n pos">+${fmt(a.add)} ${esc(a.unit)}</td><td class="n">${fmt(a.before)} → ${fmt(a.after)}</td><td>${esc(a.where||'—')}</td><td class="hint">${esc(a.by||'')} · ${new Date(a.at).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}</td></tr>`).join('')}</tbody></table></div></details>`:''}
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" data-close="1">قفل</button></div>
   </div></div></div>`; }
+/* ===== 📱 الجرد بالمكان: كل واحد يعد مكانه من الموبايل — والإجمالي بيتجمع لوحده =====
+   stock_settings: k='cntp:<period>:<locId>' = {q:{itemId:qty بوحدة الصنف}, done, by, at}. الإجمالي = مجموع كل الأماكن.
+   «__add» مكان افتراضي للكميات اللي اتضافت بزرار ➕ على صنف متعدّ بالأماكن. */
+let CNTP={period:null, rows:{}, at:0};
+function cmPartsHint(it){ const p=cmParts(it.id); if(!p.length || (p.length===1&&p[0].loc!=='__add')) return ''; const F=cntMode(it)==='pack'?+it.packSize:1;
+  return `<div class="hint" style="margin-top:2px;color:#1E7B45">📍 ${p.map(x=>esc(cmLocName(x.loc))+' '+fmt(n2(x.q/F))).join(' + ')}</div>`; } const CNTP_PENDING={}; let _cmRetryT=null;
+const cmKey = loc => 'cntp:'+S.period+':'+loc;
+async function cmLoad(force){ if(!force && CNTP.period===S.period && Date.now()-CNTP.at<15000) return CNTP;
+  const rows={}; if(DB.on){ try{ const r=await sb('stock_settings?'+fEq()+'&k=like.'+encodeURIComponent('cntp:'+S.period+':')+'*&select=k,v'); (r||[]).forEach(x=>{ rows[String(x.k).split(':').slice(2).join(':')]=x.v||{q:{}}; }); }catch(e){ if(CNTP.period===S.period) return CNTP; } }
+  for(const [loc,m] of Object.entries(CNTP_PENDING)){ rows[loc]=rows[loc]||{q:{}}; rows[loc].q=rows[loc].q||{}; for(const [id,q] of Object.entries(m)){ if(q===null) delete rows[loc].q[id]; else rows[loc].q[id]=q; } }
+  CNTP={period:S.period, rows, at:Date.now()}; return CNTP; }
+function cmParts(id){ const out=[]; for(const [loc,r] of Object.entries(CNTP.period===S.period?CNTP.rows:{})){ const q=r&&r.q&&r.q[id]; if(q!==undefined&&q!==null) out.push({loc,q:+q}); }
+  const L=locList(); const ix=new Map(L.map((l,i)=>[l.id,i])); return out.sort((a,b)=>(ix.has(a.loc)?ix.get(a.loc):99)-(ix.has(b.loc)?ix.get(b.loc):99)); }
+const cmLocName = loc => loc==='__add'?'إضافات ➕':(locName(loc)||'مكان اتمسح');
+async function cmPushRow(loc, patch, extra){ // بنقرا الصف الأحدث ونغيّر بس الأصناف اللي اتعدلت — عشان اتنين على نفس المكان ما يمسحوش بعض
+  let cur={q:{}}; const r=await sb('stock_settings?'+fEq()+'&k=eq.'+encodeURIComponent(cmKey(loc))+'&select=v'); if(r&&r[0]&&r[0].v) cur=r[0].v; cur.q=cur.q||{};
+  for(const [id,q] of Object.entries(patch)){ if(q===null) delete cur.q[id]; else cur.q[id]=q; }
+  Object.assign(cur, extra||{}, {by:(typeof chgWho==='function'?chgWho():ROLE), at:new Date().toISOString()});
+  await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:cmKey(loc),v:cur}]}); CNTP.rows[loc]=cur; return cur; }
+async function cmTotalsFor(ids){ await cmLoad(true); // نعيد حساب الإجمالي من كل الأماكن (أحدث نسخة من القاعدة)
+  for(const id of ids){ const p=cmParts(id); if(!p.length) continue; const t=n2(p.reduce((s,x)=>s+x.q,0)); if(S.counts[id]!==t){ S.counts[id]=t; COUNT_TOUCHED[id]=Date.now(); countSend(id,t); } }
+  saveTx(); }
+async function cmSet(loc, id, qty){ CNTP_PENDING[loc]=CNTP_PENDING[loc]||{}; CNTP_PENDING[loc][id]=qty;
+  CNTP.rows[loc]=CNTP.rows[loc]||{q:{}}; CNTP.rows[loc].q=CNTP.rows[loc].q||{}; if(qty===null) delete CNTP.rows[loc].q[id]; else CNTP.rows[loc].q[id]=qty;
+  // الإجمالي المحلي على طول (عشان الشاشة) — وبعدين من القاعدة
+  const p=cmParts(id); if(p.length){ S.counts[id]=n2(p.reduce((s,x)=>s+x.q,0)); } else delete S.counts[id]; COUNT_TOUCHED[id]=Date.now(); saveTx();
+  if(!DB.on){ toast('مش متصل بالقاعدة — الرقم على الجهاز بس',1); return false; }
+  try{ await cmPushRow(loc,{[id]:qty}); if(CNTP_PENDING[loc] && CNTP_PENDING[loc][id]===qty){ delete CNTP_PENDING[loc][id]; if(!Object.keys(CNTP_PENDING[loc]).length) delete CNTP_PENDING[loc]; }
+    await cmTotalsFor([id]); if(!cmParts(id).length && qty===null){ delete S.counts[id]; countSend(id,null); } updCountPendingUI(); return true; }
+  catch(e){ cmRetryLater(); toast('النت فيه مشكلة — الرقم محفوظ على الجهاز وهيتبعت لوحده. ما تقفلش الصفحة.',1); return false; } }
+function cmRetryLater(){ if(_cmRetryT) return; _cmRetryT=setTimeout(async()=>{ _cmRetryT=null; const ids=new Set();
+  for(const [loc,m] of Object.entries(CNTP_PENDING)){ try{ await cmPushRow(loc,{...m}); Object.keys(m).forEach(k=>ids.add(k)); delete CNTP_PENDING[loc]; }catch(e){} }
+  if(ids.size) try{ await cmTotalsFor([...ids]); }catch(e){} if(Object.keys(CNTP_PENDING).length) cmRetryLater(); updCountPendingUI(); render(); }, 8000); }
+const cmPendingN = () => Object.values(CNTP_PENDING).reduce((s,m)=>s+Object.keys(m).length,0);
+window.addEventListener('beforeunload', e=>{ if(cmPendingN()){ e.preventDefault(); e.returnValue='فيه أرقام جرد لسه ما اتحفظتش'; return e.returnValue; } });
+function cmLocItems(loc){ const r=(CNTP.rows[loc]||{}).q||{}; const set=new Set(Object.keys(r)); (ui.cmExtra||[]).forEach(x=>{ if(x.loc===loc) set.add(x.id); });
+  return S.items.filter(it=>!isUntracked(it.id) && ((S.itemLoc||{})[it.id]===loc || set.has(it.id))).sort((a,b)=>{ const x=(S.itemLoc||{})[a.id]===loc, y=(S.itemLoc||{})[b.id]===loc; return (y-x)||a.name.localeCompare(b.name,'ar'); }); }
+function viewCountMob(){ const L=locList();
+  const head=`<div class="panel"><div class="pad" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn" data-act="${ui.cmLoc?'cm-loc':'cm-exit'}" data-v="">→ ${ui.cmLoc?'الأماكن':'الشاشة العادية'}</button>
+    <b style="font-size:17px">📱 جرد ${periodLabel(S.period)}${ui.cmLoc?' — '+esc(cmLocName(ui.cmLoc)):''}</b>
+    <span style="margin-inline-start:auto">${cmPendingN()?`<span class="chip a">⏳ ${cmPendingN()} رقم لسه بيتحفظ</span>`:'<span class="chip g">✓ محفوظ</span>'}</span></div></div>`;
+  if(!L.length) return head+`<div class="panel"><div class="empty" style="line-height:1.9">لسه مفيش أماكن متقسّمة للمخزن.<br>${canLoc()?'دوس «🗺 الأماكن» واكتب الأماكن بالترتيب (فريزر 1، فريزر 2، المخزن الجاف…) وحط الأصناف فيها.<br><button class="btn p" data-act="loc-open" style="margin-top:8px">🗺 الأماكن</button>':'اطلب من صاحب المصنع يقسّم الأماكن الأول.'}</div></div>`;
+  if(!ui.cmLoc){
+    const card=l=>{ const its=cmLocItems(l.id); const q=(CNTP.rows[l.id]||{}).q||{}; const d=its.filter(it=>q[it.id]!==undefined).length; const r=CNTP.rows[l.id]||{};
+      const done=r.done; const col=done?'#1E7B45':d?'#B36B00':'#666';
+      return `<button class="btn" data-act="cm-loc" data-v="${esc(l.id)}" style="display:flex;flex-direction:column;align-items:stretch;text-align:right;padding:14px;border:2px solid ${done?'#1E7B45':'var(--line)'};min-height:86px">
+        <b style="font-size:17px">${done?'✅ ':''}${esc(l.name)}</b><span style="color:${col};margin-top:4px">${d} من ${its.length} صنف${done?' · خلص':''}</span>
+        ${r.by&&d?`<span class="hint">${esc(r.by)} · ${new Date(r.at).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}</span>`:''}</button>`; };
+    const doneN=L.filter(l=>(CNTP.rows[l.id]||{}).done).length;
+    return head+`<div class="panel"><div class="pad">
+      <div class="hint" style="line-height:1.8;margin-bottom:10px">اختار المكان اللي واقف فيه وعدّ اللي فيه. <b>كل واحد ياخد مكان</b> — ممكن كذا موبايل في نفس الوقت. لو الصنف موجود في أكتر من مكان، اكتبه في كل مكان والنظام <b>بيجمعهم لوحده</b>.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">${L.map(card).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center"><span class="chip ${doneN===L.length?'g':''}">${doneN} من ${L.length} مكان خلصوا</span>
+        <button class="btn p" data-act="cm-print-open">🖨️ ورقة الجرد النهائية</button><button class="btn sm" data-act="cm-refresh">🔄 تحديث</button></div>
+    </div></div>`; }
+  const loc=ui.cmLoc, its=cmLocItems(loc), q=(CNTP.rows[loc]||{}).q||{}; const d=its.filter(it=>q[it.id]!==undefined).length; const sq=arNorm((ui.cmQ||'').trim());
+  const found=sq?S.items.filter(it=>!isUntracked(it.id)&&arNorm(it.name).includes(sq)&&!its.includes(it)).slice(0,8):[];
+  return head+`<div class="panel"><div class="pad" style="padding-bottom:4px">
+      <div style="display:flex;gap:8px;align-items:center"><div style="flex:1;height:8px;background:#eee;border-radius:6px;overflow:hidden"><div style="height:100%;width:${its.length?Math.round(d/its.length*100):0}%;background:#1E7B45"></div></div><b>${d}/${its.length}</b></div>
+      <div class="hint" style="margin-top:6px">اكتب اللي شايفه <b>في المكان ده بس</b>. ↓ أو Enter ينقلك للي بعده.</div></div>
+    <div style="display:flex;flex-direction:column">${its.map((it,i)=>{ const mode=cntMode(it), F=mode==='pack'?+it.packSize:1, U=mode==='pack'?(it.packUnit||'عبوة'):it.unit; const v=q[it.id];
+      const others=cmParts(it.id).filter(x=>x.loc!==loc); const home=(S.itemLoc||{})[it.id]===loc;
+      return `<div style="display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);${v!==undefined?'background:#F3FAF4':''}">
+        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">${esc(it.name)}${home?'':' <span class="chip">لقيته هنا</span>'}</div>
+          <div class="hint">${esc(U)}${+it.packSize>0?` · 1 ${esc(it.packUnit||'عبوة')} = ${fmt(it.packSize)} ${esc(it.unit)}`:''}${others.length?` · <b>في أماكن تانية:</b> ${others.map(x=>esc(cmLocName(x.loc))+' '+fmt(n2(x.q/F))).join('، ')}`:''}</div></div>
+        <input type="number" step="any" inputmode="decimal" data-cmq="${esc(it.id)}" data-row="${i}" data-factor="${F}" value="${v!==undefined?n2(v/F):''}" placeholder="—" style="width:96px;font-size:18px;padding:8px;text-align:center">
+        ${+it.packSize>0?`<select data-cntunit="${esc(it.id)}" style="width:70px;padding:6px;font-size:12px"><option value="base" ${mode==='base'?'selected':''}>${esc(it.unit)}</option><option value="pack" ${mode==='pack'?'selected':''}>${esc(it.packUnit||'عبوة')}</option></select>`:''}
+      </div>`; }).join('')||'<div class="empty">مفيش أصناف متحددة للمكان ده — دوّر تحت وضيف اللي لقيته</div>'}</div>
+    <div class="pad" style="border-top:1px solid var(--line)">
+      <b>➕ لقيت صنف تاني هنا؟</b>
+      <input type="search" id="cm-q" value="${esc(ui.cmQ||'')}" placeholder="🔍 اكتب اسم الصنف…" style="width:100%;margin-top:6px;padding:9px;font-size:15px">
+      ${found.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${found.map(it=>`<button class="btn sm" data-act="cm-extra" data-id="${esc(it.id)}">+ ${esc(it.name)}</button>`).join('')}</div>`:''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn p" data-act="cm-done" style="font-size:15px;padding:10px 16px">✓ خلصت «${esc(cmLocName(loc))}»</button>
+        <button class="btn" data-act="cm-print" data-v="${esc(loc)}">🖨️ ورقة المكان ده</button></div>
+    </div></div>`; }
+function cmPrintModal(){ return `<div class="modal" data-close="1"><div class="box" style="max-width:460px"><h3>🖨️ ورقة الجرد النهائية</h3><div class="pad">
+    <div class="hint" style="line-height:1.8">ورقة فيها كل صنف: اتعد كام في كل مكان + الإجمالي، وفي الآخر مكان للإمضاءات — تتطبع وتتشال في الملف.</div>
+    ${isOwner()?`<label style="display:flex;gap:8px;align-items:center;margin-top:12px;cursor:pointer"><input type="checkbox" id="cmp-val"> اطبع الدفتري والفرق والقيمة (لصاحب المصنع بس)</label>`:''}
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer"><input type="checkbox" id="cmp-un" checked> اطبع الأصناف اللي ما اتعدتش (عشان تبان)</label>
+  </div><div class="foot"><button class="btn p" data-act="cm-print" data-v="">طباعة</button><button class="btn" data-close="1">إلغاء</button></div></div></div>`; }
+function cmPrint(onlyLoc){ const withVal=isOwner() && !!($('#cmp-val')||{}).checked; const withUn=onlyLoc?false:!!(($('#cmp-un')||{checked:true}).checked);
+  const w=window.open('','_blank'); if(!w){ toast('المتصفح منع فتح نافذة الطباعة — اسمح بالـ popups',1); return; }
+  const fac=(FACTORIES.find(f=>f.id===FACTORY)||{name:''}).name||''; const brand=(typeof poBrand==='function')?poBrand():{name:fac,color:'#333',soft:'#eee',dark:'#111'}; const logo=FACTORY_LOGOS[FACTORY]||'';
+  const L=locList(); const LI=new Map(L.map((l,i)=>[l.id,i])); const CODE=L.length?locCodes():null;
+  let list=S.items.filter(it=>!isUntracked(it.id));
+  if(onlyLoc) list=list.filter(it=>cmParts(it.id).some(p=>p.loc===onlyLoc)); else if(!withUn) list=list.filter(it=>S.counts[it.id]!==undefined);
+  const gk=it=>{ const k=(S.itemLoc||{})[it.id]; return LI.has(k)?LI.get(k):9999; };
+  list.sort((a,b)=>(gk(a)-gk(b))||a.name.localeCompare(b.name,'ar'));
+  const groups=new Map(); list.forEach(it=>{ const k=L.length?('📍 '+(locName((S.itemLoc||{})[it.id])||'مكانه مش متحدد')):(it.cat||''); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(it); });
+  let tv=0, tb=0, cnt=0; const cols=withVal?8:5;
+  const rows=[...groups.entries()].map(([g,its])=>`<tr class="cat"><td colspan="${cols}">${esc(g)} <span>(${its.length})</span></td></tr>`+its.map(it=>{
+    const mode=cntMode(it), F=mode==='pack'?+it.packSize:1, U=mode==='pack'?(it.packUnit||'عبوة'):it.unit; const c=calc(it); const parts=cmParts(it.id).filter(p=>!onlyLoc||p.loc===onlyLoc);
+    const tot=onlyLoc?(parts[0]||{}).q:(c.has?c.real:undefined); if(tot!==undefined) cnt++;
+    const br=parts.length?(parts.length===1&&!onlyLoc?esc(cmLocName(parts[0].loc)):parts.map(p=>`${esc(cmLocName(p.loc))}: <b>${fmt(n2(p.q/F))}</b>`).join(' + ')):(c.has&&!onlyLoc?'<span style="color:#888">من الشاشة</span>':'');
+    if(withVal){ tv+=c.has?c.real*(+it.price||0):0; tb+=c.book*(+it.price||0); }
+    return `<tr><td class="c" style="font-family:monospace">${CODE?CODE.get(it.id):''}</td><td class="nm">${esc(it.name)}</td><td class="c">${esc(U)}${F!==1?`<small>${fmt(F)} ${esc(it.unit)}</small>`:''}</td><td>${br}</td>
+      <td class="c tot">${tot!==undefined?fmt(n2(tot/F)):'<span style="color:#c00">ما اتعدّش</span>'}${tot!==undefined&&F!==1?`<small>= ${fmt(tot)} ${esc(it.unit)}</small>`:''}</td>
+      ${withVal?`<td class="c">${fmt(n2(c.book/F))}</td><td class="c" style="color:${c.has&&c.diff<0?'#c00':'#1E7B45'}">${c.has?(c.diff>0?'+':'')+fmt(n2(c.diff/F)):'—'}</td><td class="c">${c.has&&it.price?money(c.diff*it.price):'—'}</td>`:''}</tr>`; }).join('')).join('');
+  const d=new Date(); const r=onlyLoc?(CNTP.rows[onlyLoc]||{}):{};
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${onlyLoc?'جرد '+esc(cmLocName(onlyLoc)):'الجرد النهائي'} — ${esc(fac)} — ${periodLabel(S.period)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet"><style>
+  @page{size:A4;margin:12mm 10mm} *{box-sizing:border-box} body{font-family:'Readex Pro',Tahoma,sans-serif;color:#111;margin:0;font-size:12px}
+  .hd{display:flex;align-items:center;gap:14px;border-bottom:4px solid ${brand.color};padding-bottom:10px;margin-bottom:10px} .hd img{width:58px;height:58px;object-fit:contain}
+  .hd h1{margin:0;font-size:21px;color:${brand.dark||'#111'}} .hd .s{color:#666;font-size:12px;margin-top:2px} .hd .r{margin-inline-start:auto;text-align:left;font-size:12px;color:#444;line-height:1.7}
+  .sum{display:flex;gap:10px;margin:6px 0 12px;flex-wrap:wrap} .sum div{border:1px solid #ccc;border-radius:6px;padding:6px 12px} .sum b{font-size:15px}
+  table{width:100%;border-collapse:collapse} thead{display:table-header-group} th{background:${brand.soft||'#eee'};color:${brand.dark||'#111'};font-weight:600;padding:6px;border:1px solid #bbb;font-size:11.5px}
+  td{border:1px solid #bbb;padding:5px 6px;vertical-align:middle} tr{page-break-inside:avoid} td.c{text-align:center;white-space:nowrap} td small{display:block;color:#777;font-size:10px} td.tot{font-weight:700;font-size:13px}
+  tr.cat td{background:#f4f4f4;font-weight:700;border-top:2px solid #999} tr.cat span{font-weight:400;color:#777}
+  .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px;page-break-inside:avoid} .sig div{border-top:1px solid #333;padding-top:6px;text-align:center;color:#444}
+  @media screen{body{max-width:960px;margin:20px auto;padding:0 16px}}</style></head><body>
+  <div class="hd">${logo?`<img src="${logo}" alt="">`:''}<div><h1>${onlyLoc?'جرد مكان: '+esc(cmLocName(onlyLoc)):'الجرد النهائي'} — ${esc(brand.name||fac)}</h1><div class="s">${esc(fac)} · ${periodLabel(S.period)}${onlyLoc&&r.by?' · عدّه: '+esc(r.by):''}</div></div>
+    <div class="r">اتطبعت: ${d.toLocaleDateString('en-GB')} ${d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</div></div>
+  <div class="sum"><div>اتعدّ: <b>${cnt}</b> صنف</div>${!onlyLoc?`<div>ما اتعدّش: <b>${S.items.filter(it=>!isUntracked(it.id)&&S.counts[it.id]===undefined).length}</b></div>`:''}
+    ${withVal?`<div>قيمة الجرد الفعلي: <b>${money(totals().value)}</b></div><div>الدفتري: <b>${money(tb)}</b></div>`:''}</div>
+  <table><thead><tr><th style="width:6%">#</th><th>الصنف</th><th style="width:11%">الوحدة</th><th>${onlyLoc?'':'اتعدّ فين'}</th><th style="width:12%">${onlyLoc?'الكمية':'الإجمالي'}</th>${withVal?'<th style="width:9%">الدفتري</th><th style="width:9%">الفرق</th><th style="width:10%">قيمة الفرق</th>':''}</tr></thead>
+  <tbody>${rows||`<tr><td colspan="${cols}" class="c">مفيش أصناف</td></tr>`}</tbody></table>
+  <div class="sig"><div>اللي عدّ</div><div>أمين المخزن / مدير المصنع</div><div>صاحب المصنع</div></div>
+  <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  w.document.close(); }
 function revalModal(){
   const rows=[];
   for(const it of S.items){ const p=+it.price||0; let v=0, zero=0, diffQ=0;
@@ -6407,6 +6529,7 @@ function revalModal(){
 
 /* ================= 1. الجرد الشهري ================= */
 function viewCount(){
+  if(ui.cntMob) return viewCountMob();
   if(ROLE==='manager') return viewCountManager();
   const t=totals(), list=filtered();
   const sumOpen=S.items.reduce((s,i)=>s+openingValueOf(i),0);
@@ -6463,6 +6586,7 @@ function viewCount(){
     <h2>ورقة الجرد <em>${t.counted} من ${t.total} صنف اتعدّوا</em>
       ${DB.on?`<span class="chip ${DB.err?'r':'b'}" style="margin-inline-start:auto">${DB.busy?'بيحدّث…':DB.err?'خطأ اتصال':'آخر تحديث من المدير: '+(DB.last||'—')}</span>
       <button class="btn sm" data-act="db-pull-quiet">تحديث دلوقتي</button>`:'<span style="margin-inline-start:auto"></span>'}
+      <button class="btn sm" data-act="cm-enter" style="background:#1E7B45;color:#fff;border-color:#1E7B45">📱 جرد بالمكان</button>
       <button class="btn sm p" data-act="cnt-check">🩺 فحص الجرد${(()=>{const n=Object.keys(S.counts).length?cntIssues().n:0; return n?` <b style="background:#fff;color:#B36B00;border-radius:9px;padding:0 6px">${n}</b>`:'';})()}</button>
       <button class="btn sm" data-act="count-print-open">🖨️ طباعة ورقة الجرد</button>
       <button class="btn sm" data-act="count-reset" title="يمسح الأرقام المكتوبة في «الفعلي» عشان تبدأ جرد جديد">🧹 ابدأ جرد جديد</button>
@@ -6494,7 +6618,7 @@ function viewCount(){
                   <option value="pack" ${mode0==='pack'?'selected':''}>${esc(it.packUnit||'عبوة')}</option>
                 </select>`:''}
             </div>
-            ${(hasPack0 && mode0==='pack' && shown0!=='')?`<div class="hint" style="margin-top:2px">= ${fmt(c.real)} ${esc(it.unit)}</div>`:''}
+            ${(hasPack0 && mode0==='pack' && shown0!=='')?`<div class="hint" style="margin-top:2px">= ${fmt(c.real)} ${esc(it.unit)}</div>`:''}${cmPartsHint(it)}
           </td>
           <td class="n ${c.has?(c.diff>0?'pos':c.diff<0?'neg':'zero'):''}">${c.has?(c.diff>0?'+':'')+fmt(n2(c.diff/(mode0==='pack'?factor0:1))):'—'}</td>
           <td class="n ${c.has&&c.diff<0?'neg':''}">${c.has&&it.price?money(c.diff*it.price):'—'}</td>
@@ -6529,7 +6653,7 @@ function viewCountManager(){
   </div></div>
   <div class="panel">
     <h2>جرد ${periodLabel(S.period)} <em>${t.counted} من ${t.total} صنف اتعدّوا</em>
-      <span style="margin-inline-start:auto;display:flex;gap:6px">${t.counted && isOwner()?`<button class="btn sm" data-act="count-reset">🧹 ابدأ جرد جديد</button>`:''}
+      <span style="margin-inline-start:auto;display:flex;gap:6px"><button class="btn sm" data-act="cm-enter" style="background:#1E7B45;color:#fff;border-color:#1E7B45">📱 جرد بالمكان</button>${t.counted && isOwner()?`<button class="btn sm" data-act="count-reset">🧹 ابدأ جرد جديد</button>`:''}
       <button class="btn sm" data-act="count-print-open">🖨️ طباعة ورقة الجرد</button>
       ${t.counted<t.total?`<button class="btn sm" data-act="fill-zero">اللي فاضي = صفر (${t.total-t.counted})</button>`:''}</span></h2>
     ${filterBar(false)}${locBar()}
@@ -6553,7 +6677,7 @@ function viewCountManager(){
                   <option value="pack" ${mode==='pack'?'selected':''}>${esc(it.packUnit||'عبوة')}</option>
                 </select>`:''}
             </div>
-            ${(hasPack && mode==='pack' && shown!=='')?`<div class="hint" style="margin-top:2px">= ${fmt(c.real)} ${esc(it.unit)}</div>`:''}
+            ${(hasPack && mode==='pack' && shown!=='')?`<div class="hint" style="margin-top:2px">= ${fmt(c.real)} ${esc(it.unit)}</div>`:''}${cmPartsHint(it)}
           </td>
         </tr>`;}).join('');})()||`<tr><td colspan="3" class="empty">مفيش أصناف بالفلتر ده</td></tr>`}
       </tbody></table></div>
@@ -10611,6 +10735,13 @@ function bind(){
     try{ localStorage.setItem('cnt-unit-mode', JSON.stringify(cntUnitMode)); }catch(x){}
     render();
   });
+  root.querySelectorAll('[data-cmq]').forEach(inp=>{
+    inp.onchange=e=>{ const id=e.target.dataset.cmq, v=e.target.value, F=+e.target.dataset.factor||1; const qty=(v===''||v===null)?null:n2(+v*F);
+      if(qty!==null && qty<0) return toast('الرقم بالسالب؟',1); cmSet(ui.cmLoc,id,qty).then(()=>{ const f=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.cmq; render(); if(f){ const t=document.querySelector(`[data-cmq="${f}"]`); if(t){ t.focus(); } } }); };
+    inp.onkeydown=e=>{ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp'&&e.key!=='Enter') return; e.preventDefault(); const next=+e.target.dataset.row+(e.key==='ArrowUp'?-1:1); e.target.blur();
+      setTimeout(()=>{ const t=document.querySelector(`[data-cmq][data-row="${next}"]`); if(t){ t.focus(); t.select(); } },60); };
+  });
+  { const cq=root.querySelector('#cm-q'); if(cq) cq.oninput=e=>{ ui.cmQ=e.target.value; const pos=e.target.selectionStart; render(); const n=document.querySelector('#cm-q'); if(n){ n.focus(); try{n.setSelectionRange(pos,pos);}catch(x){} } }; }
   root.querySelectorAll('[data-count]').forEach(inp=>{
     inp.onchange=e=>{
       const id=e.target.dataset.count, v=e.target.value;
@@ -15598,6 +15729,18 @@ async function _act(a,d){
   if(a==='reval-open'){ ui.modal=revalModal(); return render(); }
   if(a==='cnt-add-open'){ ui._cc=/فحص الجرد/.test(ui.modal||'')?1:0; ui.modal=cntAddModal(d.id); render(); setTimeout(()=>{const e=document.getElementById('ca-q'); if(e) e.focus();},50); return; }
   if(a==='cnt-add-save'){ return cntAddSave(d.id); }
+  if(a==='cm-enter'){ ui.cntMob=1; ui.cmLoc=''; render(); await cmLoad(true); return render(); }
+  if(a==='cm-exit'){ ui.cntMob=0; ui.cmLoc=''; return render(); }
+  if(a==='cm-refresh'){ await cmLoad(true); return render(); }
+  if(a==='cm-loc'){ ui.cmLoc=d.v||''; ui.cmQ=''; render(); window.scrollTo(0,0); await cmLoad(); return render(); }
+  if(a==='cm-extra'){ ui.cmExtra=ui.cmExtra||[]; ui.cmExtra.push({loc:ui.cmLoc,id:d.id}); ui.cmQ=''; render(); setTimeout(()=>{ const e=document.querySelector(`[data-cmq="${d.id}"]`); if(e){ e.focus(); e.scrollIntoView({block:'center'}); } },60); return; }
+  if(a==='cm-print-open'){ ui.modal=cmPrintModal(); return render(); }
+  if(a==='cm-print'){ await cmLoad(true); cmPrint(d.v||''); if(!d.v){ ui.modal=null; render(); } return; }
+  if(a==='cm-done'){ const loc=ui.cmLoc; const its=cmLocItems(loc).filter(it=>(S.itemLoc||{})[it.id]===loc); const q=(CNTP.rows[loc]||{}).q||{}; const empty=its.filter(it=>q[it.id]===undefined);
+    if(empty.length){ const ok=confirm(`فيه ${empty.length} صنف في «${cmLocName(loc)}» ما اتكتبلهمش رقم:\n${empty.slice(0,8).map(i=>'• '+i.name).join('\n')}${empty.length>8?'\n…':''}\n\nمش موجودين هنا؟ (OK = سجّلهم صفر في المكان ده · Cancel = ارجع أكمّل)`); if(!ok) return;
+      empty.forEach(it=>{ CNTP.rows[loc]=CNTP.rows[loc]||{q:{}}; CNTP.rows[loc].q[it.id]=0; }); }
+    try{ await cmPushRow(loc, Object.fromEntries(empty.map(it=>[it.id,0])), {done:true}); await cmTotalsFor(cmLocItems(loc).map(it=>it.id)); }catch(e){ toast('النت فيه مشكلة — جرّب تاني',1); return; }
+    toast(`✅ «${cmLocName(loc)}» خلص`); ui.cmLoc=''; render(); window.scrollTo(0,0); return; }
   if(a==='cnt-check'){ await cntAddsLoad(); ui.modal=cntCheckModal(); return render(); }
   if(a==='cnt-fix'){ const it=item(d.id); if(!it) return; const q=n2(+d.v); S.counts[d.id]=q; COUNT_TOUCHED[d.id]=Date.now(); saveTx(); ui.modal=cntCheckModal(); render();
     const ok=await countSend(d.id,q); return toast(ok?`${it.name} بقى ${fmt(q)} ${it.unit}`:'اتعدّل على الجهاز — هيتحفظ أول ما النت يرجع',!ok); }
