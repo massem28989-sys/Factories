@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '04-12 · 01:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '04-12 · 12:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -1585,7 +1585,7 @@ async function sb(path,opts={}){
    الأجهزة اللي بتحدّث تلقائي بتقرا الـrev ده بس (بايتات)، وبتسحب كل البيانات بس لو اتغيّر — بدل ما تسحب آلاف الحركات كل 25 ثانية */
 let _revT=null, REV_SEEN=null;
 function revNoteWrite(path,opts){ try{
-  if(/^stock_(moves|items|counts|recipes|runs|periods)\b/.test(path) || (/^stock_settings/.test(path) && Array.isArray(opts.body) && opts.body.some(x=>x&&x.k==='state'))){
+  if(/^stock_(moves|items|counts|recipes|runs|periods)\b/.test(path) || (/^stock_settings/.test(path) && Array.isArray(opts.body) && opts.body.some(x=>x&&(x.k==='state'||x.k==='edreq')))){
     clearTimeout(_revT); _revT=setTimeout(()=>{ const v={t:Date.now()}; REV_SEEN=v.t;
       sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'rev',v}]}).catch(()=>{}); },1500); } }catch(e){} }
 async function revGet(){ try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.rev&select=v',{prefer:'return=representation'}); return (r&&r[0]&&r[0].v&&r[0].v.t)||0; }catch(e){ return -1; } }
@@ -2012,6 +2012,9 @@ function controlPanel(){ if(!isOwner()) return ''; if(CHGLOG===null){ CHGLOG=[];
     <span style="font-size:18px">${ic}</span><div style="flex:1;min-width:0"><b>${t}</b>${sub?`<div class="hint" style="margin-top:2px">${sub}</div>`:''}</div>${btn||''}</div>`;
   const go=(t,l)=>`<button class="btn sm" data-act="today-go" data-v="${t}">${l}</button>`;
   const R=[]; const nm=L=>L.slice(0,4).map(x=>esc(ctlNm((x.it||x.item).name))).join('، ')+(L.length>4?` +${L.length-4}`:'');
+  { const T0=Date.now()-24*3600e3; const ed=new Map(); (PURCHASE_REQUESTS||[]).forEach(r=>{ if(r.mgrEditAt && new Date(r.mgrEditAt).getTime()>T0 && (r.status==='approved'||r.status==='pending')) ed.set(prGroupKey(r), r.supplier||'من غير مورد'); });
+    if(ed.size) R.push(row('', '🛒',`مدير المصنع عدّل ${ed.size} طلب شراء النهارده`,[...new Set(ed.values())].slice(0,4).map(esc).join('، ')+' — للعلم',go('purchase','شوف'))); }
+  { const n=edreqPending().length; if(n) R.push(row('bad','✏️',`${n} طلب تعديل حركة من مدير المصنع`,edreqPending().slice(0,3).map(x=>esc(x.itemName)+': '+esc(edreqWhat(x))).join(' · '),`<button class="btn sm p" data-act="er-list">راجع</button>`)); }
   if(D.sh) R.push(row('bad','🚩',`${D.sh} بلاغ فرق من الفروع مستني قرار`,'الفرع استلم أقل أو أكتر من الفاتورة',go('shortages','افتح')));
   if(D.cr) R.push(row('bad','✏️',`${D.cr} طلب تعديل / إضافة على طلبية`,'أصناف الفرع عايز يضيفها أو يغيّرها',go('branchorders','افتح')));
   if(D.neg.length) R.push(row('bad','➖',`${D.neg.length} صنف رصيده بالسالب`,nm(D.neg.map(it=>({it}))),go('dailystock','راجع')));
@@ -2438,6 +2441,7 @@ async function pullAll(silent){
     const rc=await sbAll('stock_recipes?'+fEq()+'&select=*',{prefer:'return=representation'})||[];
     S.recipes=rc.map(r=>({id:r.id,name:r.name,outItemId:r.out_item,outQty:+r.out_qty,lines:r.lines||[]}));
     REC_SIG.clear(); S.recipes.forEach(r=>REC_SIG.set(r.id, recSig(r)));
+    edreqLoad(true).then(()=>{ try{ if(!ui.erSeen) ui.erSeen=JSON.parse(localStorage.getItem('erSeen:'+FACTORY)||'{}'); }catch(e){ ui.erSeen={}; } render(); });
     const rn=await sbAll('stock_runs?'+fEq()+'&period=eq.'+encodeURIComponent(period)+'&select=*',{prefer:'return=representation'})||[];
     S.runs=rn.map(r=>({id:r.id,date:r.run_date,name:r.name,batches:+r.batches,outQty:+r.out_qty,cost:+r.cost}));
     RUN_SIG=new Map(S.runs.map(r=>[r.id,runSig(r)])); RUN_SIG_P=period;
@@ -5144,7 +5148,7 @@ function _render(){
       })():''}
     </div>
   </header>
-  <div class="wrap">${({dashboard:viewDashboard,dailystock:viewDailyStock,count:viewCount,in:()=>viewMove('in'),out:()=>viewMove('out'),expiry:viewExpiry,invoices:viewInvoices,suppliers:viewSuppliers,finance:viewFinance,inbox:viewInbox,purchase:viewPurchaseRequests,branchorders:viewBranchOrders,korders:viewKOrders,prod:viewProd,items:viewItems,rep:viewRep,fac:viewFac,backups:viewBackups,users:viewUsers,sec:viewSec}[tab])()}</div>
+  <div class="wrap">${edreqBanner()}${({dashboard:viewDashboard,dailystock:viewDailyStock,count:viewCount,in:()=>viewMove('in'),out:()=>viewMove('out'),expiry:viewExpiry,invoices:viewInvoices,suppliers:viewSuppliers,finance:viewFinance,inbox:viewInbox,purchase:viewPurchaseRequests,branchorders:viewBranchOrders,korders:viewKOrders,prod:viewProd,items:viewItems,rep:viewRep,fac:viewFac,backups:viewBackups,users:viewUsers,sec:viewSec}[tab])()}</div>
   </div>
   ${ui.modal?ui.modal:''}`;
   $('#root').dataset.ready='1';
@@ -6531,6 +6535,120 @@ function cmPrint(onlyLoc){ const withVal=isOwner() && !!($('#cmp-val')||{}).chec
   <div class="sig"><div>اللي عدّ</div><div>أمين المخزن / مدير المصنع</div><div>صاحب المصنع</div></div>
   <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
   w.document.close(); }
+/* ===== ✏️ طلبات تعديل الحركات: مدير المصنع يطلب تعديل/مسح حركة غلط ← صاحب المصنع يوافق بدوسة ←  يتعدل =====
+   stock_settings k='edreq' v={list:[{id,moveId,dir,itemId,itemName,unit,date,party,old:{qty,price},nw:{qty,price,del},note,by,at,status:'pending'|'ok'|'no',decAt,decBy,decNote}]} */
+let EDREQ=[], EDREQ_AT=0, EDREQ_SEEN=null;
+async function edreqLoad(force){ if(!DB.on) return EDREQ; if(!force && Date.now()-EDREQ_AT<20000) return EDREQ;
+  try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.edreq&select=v'); EDREQ=((r&&r[0]&&r[0].v)||{}).list||[]; EDREQ_AT=Date.now(); }catch(e){}
+  if(isOwner()){ const pend=EDREQ.filter(x=>x.status==='pending'); const ids=new Set(pend.map(x=>x.id));
+    if(EDREQ_SEEN && pend.some(x=>!EDREQ_SEEN.has(x.id))){ const nw=pend.filter(x=>!EDREQ_SEEN.has(x.id));
+      toast(`✏️ مدير المصنع طالب تعديل: ${nw.map(x=>x.itemName).slice(0,3).join('، ')}`);
+      try{ if(window.Notification && Notification.permission==='granted') new Notification('طلب تعديل من مدير المصنع',{body:nw.map(x=>x.itemName+' — '+edreqWhat(x)).join('\n'), tag:'edreq'}); }catch(e){} }
+    EDREQ_SEEN=ids; }
+  return EDREQ; }
+async function edreqMutate(fn){ const r=await sb('stock_settings?'+fEq()+'&k=eq.edreq&select=v'); const L=((r&&r[0]&&r[0].v)||{}).list||[]; const out=fn(L);
+  const keep=L.filter(x=>x.status==='pending' || (Date.now()-new Date(x.decAt||x.at).getTime()) < 40*864e5).slice(0,400);
+  await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'edreq',v:{list:keep}}]}); EDREQ=keep; EDREQ_AT=Date.now(); return out; }
+const edreqPending = () => EDREQ.filter(x=>x.status==='pending');
+const edreqOf = moveId => EDREQ.find(x=>x.moveId===moveId && x.status==='pending');
+function edreqWhat(x){ if(x.nw.del) return 'امسح الحركة'; const p=[]; if(x.nw.qty!=null && +x.nw.qty!==+x.old.qty) p.push(`الكمية ${fmt(x.old.qty)} ← ${fmt(x.nw.qty)} ${x.unit||''}`);
+  if(x.nw.price!=null && +x.nw.price!==+x.old.price) p.push(`السعر ${fmt(x.old.price)} ← ${fmt(x.nw.price)}`); return p.join(' · ')||'—'; }
+function edreqModal(id){ const m=S.moves.find(x=>x.id===id); if(!m) return ''; const it=item(m.itemId)||{name:'—',unit:''}; const isIn=m.dir==='in'; const P=edreqOf(id);
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:460px"><h3>✏️ اطلب تعديل — ${esc(it.name)}</h3><div class="pad">
+    <div class="hint" style="margin-bottom:10px;line-height:1.8">${isIn?'وارد':'منصرف'} ${esc(m.date)}${m.party?' · '+esc(m.party):''}<br>اكتب الصح — الطلب بيروح لصاحب المصنع، <b>وأول ما يوافق بيتعدل لوحده</b>.</div>
+    ${P?`<div class="chip a" style="margin-bottom:10px">فيه طلب مستني بالفعل: ${esc(edreqWhat(P))} — الطلب الجديد هيحل محله</div>`:''}
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      <div><label class="f">الكمية الصح <span class="hint">(${esc(it.unit)})</span></label><input type="number" step="any" min="0" id="er-q" value="${m.qty}" style="width:100%;font-size:16px;padding:8px"><div class="hint">كانت ${fmt(m.qty)}</div></div>
+      ${isIn?`<div><label class="f">سعر الوحدة الصح</label><input type="number" step="any" min="0" id="er-p" value="${+m.price||0}" style="width:100%;font-size:16px;padding:8px"><div class="hint">كان ${fmt(+m.price||0)}</div></div>`:'<div></div>'}
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;cursor:pointer;color:var(--red)"><input type="checkbox" id="er-del"> الحركة دي غلط خالص — امسحها</label>
+    <label class="f" style="margin-top:12px">إيه اللي حصل؟ <span class="hint">(مطلوب)</span></label><input type="text" id="er-n" placeholder="مثلًا: الملح 62.5 كيلو مش 625" style="width:100%;padding:8px">
+  </div><div class="foot"><button class="btn p" data-act="er-send" data-id="${esc(id)}">📨 ابعت لصاحب المصنع</button><button class="btn" data-close="1">إلغاء</button></div></div></div>`; }
+async function edreqSend(id){ const m=S.moves.find(x=>x.id===id); if(!m) return; const it=item(m.itemId)||{name:'—',unit:''};
+  const q=parseFloat(($('#er-q')||{}).value), p=$('#er-p')?parseFloat($('#er-p').value):null, del=!!($('#er-del')||{}).checked, note=(($('#er-n')||{}).value||'').trim();
+  if(!del && (isNaN(q)||q<0)) return toast('اكتب الكمية الصح',1); if(p!=null && !del && (isNaN(p)||p<0)) return toast('اكتب السعر الصح',1);
+  const x={id:uid('er'), moveId:m.id, dir:m.dir, itemId:m.itemId, itemName:it.name, unit:it.unit, date:m.date, party:m.party||'', reason:m.reason||'',
+    old:{qty:+m.qty||0, price:+m.price||0}, nw:{qty:del?null:r4(q), price:(del||p==null)?null:r4(p), del}, note, by:(typeof chgWho==='function'?chgWho():ROLE), at:new Date().toISOString(), status:'pending'};
+  if(!del && x.nw.qty===x.old.qty && (x.nw.price==null || x.nw.price===x.old.price)) return toast('مفيش حاجة اتغيرت',1);
+  if(!note) return toast('اكتب إيه اللي حصل عشان صاحب المصنع يفهم',1);
+  try{ await edreqMutate(L=>{ L.forEach(y=>{ if(y.moveId===m.id && y.status==='pending'){ y.status='no'; y.decAt=x.at; y.decNote='اتبعت طلب أحدث'; } }); L.unshift(x); }); }
+  catch(e){ return toast('ماتبعتش — اتأكد من النت وجرّب تاني',1); }
+  ui.modal=null; toast('📨 الطلب اتبعت لصاحب المصنع — أول ما يوافق بيتعدل'); render(); }
+function edreqListModal(){ const P=edreqPending(), D=EDREQ.filter(x=>x.status!=='pending').slice(0,15);
+  const row=x=>{ const m=S.moves.find(y=>y.id===x.moveId); return `<div style="border:1px solid ${x.nw.del?'#E5A3A3':'var(--line)'};border-radius:10px;padding:10px 12px;margin-bottom:8px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(x.itemName)}</b><span class="hint">${x.dir==='in'?'وارد':'منصرف'} ${esc(x.date)}${x.party?' · '+esc(x.party):''}</span></div>
+    <div style="margin-top:4px;font-size:15px;color:${x.nw.del?'var(--red)':'inherit'}"><b>${esc(edreqWhat(x))}</b>${x.dir==='in'&&!x.nw.del?` <span class="hint">(الإجمالي ${money(x.old.qty*x.old.price)} ← ${money((x.nw.qty??x.old.qty)*(x.nw.price??x.old.price))})</span>`:''}</div>
+    <div class="hint" style="margin-top:2px">💬 ${esc(x.note||'—')} — ${esc(String(x.by||'').split('@')[0])} · ${new Date(x.at).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}</div>
+    ${!m?`<div class="chip r" style="margin-top:6px">الحركة مش موجودة في الشهر ده (اتمسحت أو الشهر اتقفل)</div>`:(+m.qty!==+x.old.qty||(+m.price||0)!==+x.old.price)?`<div class="chip a" style="margin-top:6px">الحركة اتغيرت من ساعة الطلب — دلوقتي ${fmt(m.qty)} × ${fmt(+m.price||0)}</div>`:''}
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm p" data-act="er-ok" data-id="${esc(x.id)}" ${m?'':'disabled'}>✓ موافق — عدّل</button><button class="btn sm" data-act="er-no" data-id="${esc(x.id)}">✕ رفض</button>
+      ${m?`<button class="btn sm" data-act="er-show" data-id="${esc(x.moveId)}" data-dir="${x.dir}">👁 شوف الحركة</button>`:''}</div></div>`; };
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:620px"><h3>✏️ طلبات تعديل من مدير المصنع</h3><div class="pad" style="max-height:72vh;overflow:auto">
+    ${P.length?P.map(row).join(''):'<div class="empty">مفيش طلبات مستنية ✓</div>'}
+    ${D.length?`<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">آخر القرارات (${D.length})</summary>${D.map(x=>`<div class="hint" style="padding:4px 0;border-bottom:1px dotted var(--line)">${x.status==='ok'?'✅':'❌'} ${esc(x.itemName)} — ${esc(edreqWhat(x))}${x.decNote?' · '+esc(x.decNote):''}</div>`).join('')}</details>`:''}
+    ${window.Notification && Notification.permission==='default'?`<button class="btn sm" data-act="er-notif" style="margin-top:10px">🔔 نبّهني على الجهاز ده لما يجي طلب جديد</button>`:''}
+  </div><div class="foot"><button class="btn" data-close="1">قفل</button></div></div></div>`; }
+async function edreqDecide(id, ok){ if(!isOwner()) return; await edreqLoad(true); const x=EDREQ.find(y=>y.id===id); if(!x||x.status!=='pending'){ ui.modal=edreqListModal(); render(); return toast('الطلب ده اتقرر خلاص',1); }
+  let decNote='';
+  if(ok){ const m=S.moves.find(y=>y.id===x.moveId); if(!m) return toast('الحركة مش موجودة',1);
+    try{ if(x.nw.del){ await mvDelete(m.id); decNote='اتمسحت'; }
+      else { if(x.nw.price!=null && +x.nw.price!==(+m.price||0)){ m.price=r4(x.nw.price); await saveTx(); }
+        if(x.nw.qty!=null && +x.nw.qty!==+m.qty) await mvSetQty(m, x.nw.qty); } }
+    catch(e){ return toast('التعديل ماتمش: '+e.message,1); } }
+  else { const r=prompt('سبب الرفض (اختياري — هيظهر لمدير المصنع):',''); if(r===null) return; decNote=r.trim(); }
+  try{ await edreqMutate(L=>{ const y=L.find(z=>z.id===id); if(y){ y.status=ok?'ok':'no'; y.decAt=new Date().toISOString(); y.decBy=(typeof chgWho==='function'?chgWho():ROLE); if(decNote) y.decNote=decNote; } }); }catch(e){}
+  toast(ok?`✓ ${x.itemName} اتعدّل`:'اترفض الطلب'); ui.modal=edreqPending().length?edreqListModal():null; render(); }
+function edreqBanner(){ if(!DB.on) return ''; if(isOwner()){ const n=edreqPending().length; if(!n) return '';
+    return `<div style="display:flex;gap:10px;align-items:center;background:#FFF4E5;border:1px solid #E8C9A0;border-radius:12px;padding:10px 14px;margin-bottom:10px"><span style="font-size:20px">✏️</span><b style="flex:1">${n} طلب تعديل من مدير المصنع مستني موافقتك</b><button class="btn sm p" data-act="er-list">راجع</button></div>`; }
+  if(ROLE==='manager'){ const mine=EDREQ.filter(x=>x.status!=='pending' && x.decAt && Date.now()-new Date(x.decAt).getTime()<36*3600e3 && !(ui.erSeen||{})[x.id]); const pend=edreqPending().length; if(!mine.length && !pend) return '';
+    return `<div style="background:#F5F8FF;border:1px solid #BFD0F0;border-radius:12px;padding:8px 14px;margin-bottom:10px;line-height:1.9">${pend?`⏳ ${pend} طلب تعديل مستني موافقة صاحب المصنع<br>`:''}${mine.map(x=>`${x.status==='ok'?'✅ اتوافق واتعدل':'❌ اترفض'}: <b>${esc(x.itemName)}</b> — ${esc(edreqWhat(x))}${x.decNote&&x.status==='no'?' · '+esc(x.decNote):''}`).join('<br>')}${mine.length?` <button class="btn sm" data-act="er-seen">تمام</button>`:''}</div>`; }
+  return ''; }
+async function mvSetQty(m, v){
+    const oldQ=+m.qty||0; m.qty = r4(v);
+    let prodMsg='';
+    // وارد صنف بالكرتونة الاسمية (صدر/شاورما…): الرقم اللي بيتكتب هو وزن الميزان، والمخزن بيتسجل بالكراتين الكاملة
+    if(m.dir==='in'){ const it=item(m.itemId); if(it && nomPackOf(it)){ delete m.scaleWt; nomFix(it,m);
+        if(!m.scaleWt) swSave({...m, scaleWt:m.qty}); // مفيش تقريب ← امسح أي وزن قديم
+        if(m.scaleWt) prodMsg=` — الميزان ${fmt(m.scaleWt)} واتسجل ${fmt(m.qty)} (${fmt(m.qty/nomPackOf(it))} كرتونة)`;
+        try{ await fetchPurchaseRequests(); const r=(PURCHASE_REQUESTS||[]).find(r=>(r.moveIds||[r.linkedMoveId]).includes(m.id));
+          if(r && (r.moveIds||[r.linkedMoveId]).length===1){ const w=m.scaleWt||m.qty; if(r.weights&&r.weights.length===1) r.weights[0].kg=w; else r.receivedQty=n2(w); await savePurchaseRequests(); } }catch(e){} } }
+    if(m.dir==='out' && !m.runId && activeRecipeOf(m.itemId)){ const dq=r4(m.qty-oldQ);
+      if(dq<0 && prodRelease(m.itemId, m.date, -dq)>0) prodMsg=' — والإنتاج التلقائي اتقلل والخامات رجعت';
+      if(dq>0 && prodExtend(m.itemId, m.date, dq)>0) prodMsg=' — واتصنّع الزيادة من الوصفة'; }
+    await saveTx(); if(prodMsg) setTimeout(()=>toast('اتحفظت الكمية'+prodMsg),1200);
+    if(m.reason==='صرف للفروع' && m.party){ boSyncDispenseToOrder(m.party, m.itemId, m.date).then(x=>{ if(x) toast(`واتعدلت فاتورة «${m.party}» كمان: ${boLabel(x.l.name)} ${x.oldSent!=null?fmt(x.oldSent)+' ← ':''}${fmt(x.newSent)}`); }); }
+    // لو الحركة دي "صرف لمصنع تاني" وليها إشعار موصول، لازم نحدّث الكمية في الإشعار نفسه
+    // عشان المصنع التاني ميستلمش رقم قديم لو لسه معلّق، أو يعرف إن الرقم اتغيّر لو كان استلم بالفعل
+    if(m.reason==='صرف لمصنع تاني' && m.notifyId && m.notifyFactory){
+      try{
+        const {out:n} = await updateFactoryInbox(m.notifyFactory, list=>{ const x=list.find(z=>z.id===m.notifyId); if(x && x.status==='pending') x.qty=m.qty; return x; });
+        if(n){
+          if(n.status==='pending'){
+            toast('اتحفظت الكمية واتحدّث الإشعار عند المصنع التاني');
+          } else {
+            toast('اتحفظت الكمية عندك، بس المصنع التاني كان استلم الإشعار بالرقم القديم خلاص — لازم تكلّمه يدوي يعدّل مخزنه',1);
+          }
+        } else { toast('اتحفظت الكمية'); }
+      }catch(e){ toast('اتحفظت الكمية عندك، بس تحديث الإشعار فشل: '+e.message,1); }
+    } else {
+      toast('اتحفظت الكمية');
+    }
+}
+async function mvDelete(id){ const b={dataset:{del:id}};
+    const m = S.moves.find(x=>x.id===b.dataset.del);
+    if(m && m.notifyId && m.notifyFactory){
+      if(!confirm('الحركة دي اتبعتلها إشعار عند مصنع تاني. حذفها هنا هيلغي الإشعار هناك لو لسه معلّق. متأكد؟')) return;
+      const result = await retractFactoryNotification(m.notifyFactory, m.notifyId);
+      DELETED_MOVE_IDS.add(b.dataset.del);
+      S.moves=S.moves.filter(x=>x.id!==b.dataset.del); releaseForMoves([m]); await saveTx();
+      if(result==='received') toast('اتحذفت الحركة، لكن المصنع التاني كان استلم الإشعار خلاص — لازم تكلّمه يدوي عشان يعدّل مخزنه', 1);
+      else toast('اتحذفت الحركة والإشعار اتلغى عند المصنع التاني');
+      render();
+      return;
+    }
+    DELETED_MOVE_IDS.add(b.dataset.del);
+    S.moves=S.moves.filter(m=>m.id!==b.dataset.del); const rel=releaseForMoves([m]); await saveTx(); toast('اتحذفت الحركة'+(rel?' — والإنتاج التلقائي اللي اتعمل عشانها اتلغى والخامات رجعت':'')); render();
+    if(m && m.reason==='صرف للفروع' && m.party){ const x=await boSyncDispenseToOrder(m.party, m.itemId, m.date); if(x) toast(`واتعدلت فاتورة «${m.party}» كمان: ${boLabel(x.l.name)} ← ${fmt(x.newSent)}`); }
+}
 function revalModal(){
   const rows=[];
   for(const it of S.items){ const p=+it.price||0; let v=0, zero=0, diffQ=0;
@@ -6974,7 +7092,7 @@ function viewMove(dir){
                     m.reason==='صرف لمصنع تاني' ? (m.notifyId?' <span class="chip g" title="اتبعت إشعار للمصنع المستلم">🔔</span>':' <span class="chip r" title="مفيش إشعار اتبعت — المصنع التاني مش شايفها">بدون إشعار</span>') : ''
                   }</td>
                 <td>${ui.mvEdit?`<input type="text" value="${esc(m.party||'')}" data-mvparty="${m.id}" placeholder="—" style="padding:4px 6px;font-size:12px;width:120px">`:esc(m.party||'—')}</td>`}
-        <td style="white-space:nowrap">${(m.reason==='صرف لمصنع تاني' && !m.notifyId)?`<button class="btn sm p" data-act="mv-notify" data-id="${m.id}" title="ابعت إشعار للمصنع المستلم">🔔 ابعت</button> `:''}${m.invoice?`<button class="btn sm" data-act="inv-view" data-id="${m.id}" title="عرض صورة الفاتورة">📎</button> `:''}<button class="btn sm" data-act="print-move" data-print="${m.id}">${t('print')}</button> ${isOwner()?`<button class="btn sm danger" data-del="${m.id}">${t('delete')}</button>`:''}</td></tr>`;}).join('')
+        <td style="white-space:nowrap">${(m.reason==='صرف لمصنع تاني' && !m.notifyId)?`<button class="btn sm p" data-act="mv-notify" data-id="${m.id}" title="ابعت إشعار للمصنع المستلم">🔔 ابعت</button> `:''}${m.invoice?`<button class="btn sm" data-act="inv-view" data-id="${m.id}" title="عرض صورة الفاتورة">📎</button> `:''}<button class="btn sm" data-act="print-move" data-print="${m.id}">${t('print')}</button> ${isOwner()?`<button class="btn sm danger" data-del="${m.id}">${t('delete')}</button>`:''}${edreqOf(m.id)?` <span class="chip a" title="${esc(edreqWhat(edreqOf(m.id)))}">⏳ مستني موافقة</span>`:(!isOwner()&&!m.runId&&DB.on?` <button class="btn sm" data-act="er-open" data-id="${m.id}" title="الحركة دي غلط؟ اطلب تعديلها من صاحب المصنع">✏️ اطلب تعديل</button>`:'')}</td></tr>`;}).join('')
         ||`<tr><td colspan="${(ui.mvEdit?10:9)+(isIn?1:0)+(isIn?0:1)}" class="empty">${rows.length?t('no_moves_filter'):t('no_moves_yet')+' '+(isIn?t('in_tab'):t('out_tab'))+' '+t('this_month')}</td></tr>`}
       ${shownMoves.length>(ui.mvLimit||150)?`<tr><td colspan="12" style="text-align:center;padding:12px"><button class="btn" data-act="mv-more">عرض ${Math.min(300, shownMoves.length-(ui.mvLimit||150))} كمان <span class="hint">(ظاهر ${ui.mvLimit||150} من ${shownMoves.length} — الإجمالي تحت محسوب على الكل)</span></button></td></tr>`:''}
       </tbody>
@@ -9062,7 +9180,7 @@ function prReadyPanels(){
       : `<span style="color:${late?'var(--red)':'var(--green)'}">${late?'⏰ اتأخر — كان المفروض يوصل '+esc(nd):'✓ اتبعت'+(nd?' · التوصيل '+esc(nd):'')}</span>${recv(g)?` · <span class="hint">وصل ${recv(g)} من ${g.rs.length} صنف</span>`:''}`;
     return `<div style="border:1px solid ${late?'#E5A3A3':'var(--line)'};border-radius:12px;padding:10px 12px;margin-bottom:8px;${ui.prJustSent===g.key?'background:var(--brand-bg)':late?'background:#FDF4F4':''}">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">${g.supplier?esc(g.supplier):'<span class="hint">من غير مورد</span>'}</b> ${st}
-        <span style="margin-inline-start:auto;display:flex;gap:6px;align-items:center">${!isSent?`<button class="btn sm" data-act="pr-wa-img" data-k="${g.key}" style="background:#25D366;border-color:#25D366;color:#fff">📲 ابعت واتساب</button>`:''}${isOwner()||!isSent?`<button class="btn sm" data-act="pr-edit" data-k="${g.key}">✏️ تعديل</button>`:''}${prMoreMenu(g)}</span></div>
+        <span style="margin-inline-start:auto;display:flex;gap:6px;align-items:center">${!isSent?`<button class="btn sm" data-act="pr-wa-img" data-k="${g.key}" style="background:#25D366;border-color:#25D366;color:#fff">📲 ابعت واتساب</button>`:''}<button class="btn sm" data-act="pr-edit" data-k="${g.key}">✏️ تعديل</button>${prMoreMenu(g)}</span></div>
       <div style="margin-top:6px;line-height:1.9">${chips(g)}</div></div>`; };
   return `${toSend.length?`<div class="panel" style="border:2px solid #25D366"><h2>📤 لسه ما اتبعتش للمورد <em>${toSend.length}</em><button class="btn sm" data-act="sup-book" style="margin-inline-start:auto">📇 بيانات الموردين</button></h2><div class="pad">${toSend.map(g=>card(g,false)).join('')}</div></div>`:''}
   ${waiting.length?`<div class="panel"><h2>🚚 مستني التوصيل <em>${waiting.length}</em></h2><div class="pad"><div class="hint" style="margin:-4px 0 10px">لما البضاعة توصل، سجّلها في «وارد» عادي من نفس المورد — الطلب بيتخصم منه لوحده ويتقفل لما الكمية كلها توصل. «📥 استلام يدوي» تحت ⋯ بس لو حاجة مختلفة.</div>${waiting.map(g=>card(g,true)).join('')}</div></div>`:''}`;
@@ -9284,6 +9402,7 @@ async function prEditSave(){
     if(!r){ r={id:uid('pr'), itemId:l.itemId, itemName:l.itemName, unit:l.unit, status, requestedBy:ROLE==='owner'?'صاحب النظام':'مدير المصنع', createdAt, ...(status==='approved'?{decidedAt:new Date().toISOString()}:{})}; PURCHASE_REQUESTS.push(r); }
     Object.assign(r,{groupId, qty:qtyBase, orderQty:n2(l.orderQty), orderUnit:l.orderUnit, orderSize:l.orderSize, supplier: E.mixed ? (l.supplier||'') : E.supplier, sendTo:(E.sendTo||'').trim(), needDate:E.needDate, note:(E.note||'').trim(), editedAt:new Date().toISOString()});
     if(r.status==='fulfilled' && r.receivedQty < r.qty*0.98) r.status='approved';
+    if(!isOwner()){ r.mgrEditAt=new Date().toISOString(); if(E.sent) r.mgrEditSent=true; }
     delete r.sentToSupplierAt;
   });
   const ok=await savePurchaseRequests(); if(!ok) return toast('حصل خطأ، حاول تاني',1);
@@ -9292,7 +9411,6 @@ async function prEditSave(){
 }
 // تغيير تاريخ التوصيل من الكارت مباشرة (قبل الإرسال للمورد) — للمدير وصاحب النظام
 async function prSetNeed(key, v){ const rs=PURCHASE_REQUESTS.filter(r=>prGroupKey(r)===key && (r.status==='approved'||r.status==='pending')); if(!rs.length) return;
-  if(rs.some(r=>r.sentToSupplierAt) && !isOwner()) return toast('الطلب اتبعت للمورد — التعديل من صاحب النظام',1);
   const old=rs[0].needDate||''; if(v===old) return; rs.forEach(r=>{ r.needDate=v||''; r.editedAt=new Date().toISOString(); });
   const ok=await savePurchaseRequests(); if(!ok){ rs.forEach(r=>r.needDate=old); toast('ماتحفظش — حاول تاني',1); return render(); }
   toast(v?'التوصيل بقى يوم '+v+' ✓':'اتشال تاريخ التوصيل'); render(); }
@@ -9488,7 +9606,7 @@ function prAwaitingPanel(){
         <div style="display:flex;gap:6px;align-items:center;margin-inline-start:auto">
           <details class="prmore" style="position:relative"><summary class="btn sm" style="list-style:none;cursor:pointer">⋯ المزيد</summary>
             <div style="position:absolute;inset-inline-end:0;top:110%;z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:200px">
-              ${own?`<button class="btn sm" data-act="pr-edit" data-k="${g.key}">✏️ تعديل الطلب</button>`:''}
+              <button class="btn sm" data-act="pr-edit" data-k="${g.key}">✏️ تعديل الطلب</button>
               <div style="display:flex;gap:4px;flex-wrap:wrap">${prWaButton(g.key,g.supplier)}</div>
               ${own?`<button class="btn sm danger" data-act="pr-close" data-k="${g.key}">✖ إقفال الطلب (مش جاي)</button>`:''}</div></details>
           <button class="btn p" data-act="pr-receive" data-k="${g.key}">📦 استلام</button></div>
@@ -10664,35 +10782,7 @@ function bind(){
     if(m.runId && !confirm('الحركة دي جزء من تشغيلة إنتاج تلقائية (خامة اتخصمت بناءً على وصفة). تعديل الكمية هنا مش هيغيّر باقي خامات نفس التشغيلة ولا كمية المنتج الناتج. متأكد عايز تكمل؟')){
       return render();
     }
-    const oldQ=+m.qty||0; m.qty = r4(v);
-    let prodMsg='';
-    // وارد صنف بالكرتونة الاسمية (صدر/شاورما…): الرقم اللي بيتكتب هو وزن الميزان، والمخزن بيتسجل بالكراتين الكاملة
-    if(m.dir==='in'){ const it=item(m.itemId); if(it && nomPackOf(it)){ delete m.scaleWt; nomFix(it,m);
-        if(!m.scaleWt) swSave({...m, scaleWt:m.qty}); // مفيش تقريب ← امسح أي وزن قديم
-        if(m.scaleWt) prodMsg=` — الميزان ${fmt(m.scaleWt)} واتسجل ${fmt(m.qty)} (${fmt(m.qty/nomPackOf(it))} كرتونة)`;
-        try{ await fetchPurchaseRequests(); const r=(PURCHASE_REQUESTS||[]).find(r=>(r.moveIds||[r.linkedMoveId]).includes(m.id));
-          if(r && (r.moveIds||[r.linkedMoveId]).length===1){ const w=m.scaleWt||m.qty; if(r.weights&&r.weights.length===1) r.weights[0].kg=w; else r.receivedQty=n2(w); await savePurchaseRequests(); } }catch(e){} } }
-    if(m.dir==='out' && !m.runId && activeRecipeOf(m.itemId)){ const dq=r4(m.qty-oldQ);
-      if(dq<0 && prodRelease(m.itemId, m.date, -dq)>0) prodMsg=' — والإنتاج التلقائي اتقلل والخامات رجعت';
-      if(dq>0 && prodExtend(m.itemId, m.date, dq)>0) prodMsg=' — واتصنّع الزيادة من الوصفة'; }
-    await saveTx(); if(prodMsg) setTimeout(()=>toast('اتحفظت الكمية'+prodMsg),1200);
-    if(m.reason==='صرف للفروع' && m.party){ boSyncDispenseToOrder(m.party, m.itemId, m.date).then(x=>{ if(x) toast(`واتعدلت فاتورة «${m.party}» كمان: ${boLabel(x.l.name)} ${x.oldSent!=null?fmt(x.oldSent)+' ← ':''}${fmt(x.newSent)}`); }); }
-    // لو الحركة دي "صرف لمصنع تاني" وليها إشعار موصول، لازم نحدّث الكمية في الإشعار نفسه
-    // عشان المصنع التاني ميستلمش رقم قديم لو لسه معلّق، أو يعرف إن الرقم اتغيّر لو كان استلم بالفعل
-    if(m.reason==='صرف لمصنع تاني' && m.notifyId && m.notifyFactory){
-      try{
-        const {out:n} = await updateFactoryInbox(m.notifyFactory, list=>{ const x=list.find(z=>z.id===m.notifyId); if(x && x.status==='pending') x.qty=m.qty; return x; });
-        if(n){
-          if(n.status==='pending'){
-            toast('اتحفظت الكمية واتحدّث الإشعار عند المصنع التاني');
-          } else {
-            toast('اتحفظت الكمية عندك، بس المصنع التاني كان استلم الإشعار بالرقم القديم خلاص — لازم تكلّمه يدوي يعدّل مخزنه',1);
-          }
-        } else { toast('اتحفظت الكمية'); }
-      }catch(e){ toast('اتحفظت الكمية عندك، بس تحديث الإشعار فشل: '+e.message,1); }
-    } else {
-      toast('اتحفظت الكمية');
-    }
+    await mvSetQty(m, v);
     render();
   });
   // نفس الرقم اتكتب تاني (المتصفح مش بيعتبره تغيير) — لو صنف بالكرتونة ولسه مش متقرّب، قرّبه
@@ -10797,20 +10887,7 @@ function bind(){
   root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{ui.modal=itemModal(item(b.dataset.edit));render();});
   root.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!isOwner()) return toast('مسح الحركات لصاحب النظام بس',1);
-    const m = S.moves.find(x=>x.id===b.dataset.del);
-    if(m && m.notifyId && m.notifyFactory){
-      if(!confirm('الحركة دي اتبعتلها إشعار عند مصنع تاني. حذفها هنا هيلغي الإشعار هناك لو لسه معلّق. متأكد؟')) return;
-      const result = await retractFactoryNotification(m.notifyFactory, m.notifyId);
-      DELETED_MOVE_IDS.add(b.dataset.del);
-      S.moves=S.moves.filter(x=>x.id!==b.dataset.del); releaseForMoves([m]); await saveTx();
-      if(result==='received') toast('اتحذفت الحركة، لكن المصنع التاني كان استلم الإشعار خلاص — لازم تكلّمه يدوي عشان يعدّل مخزنه', 1);
-      else toast('اتحذفت الحركة والإشعار اتلغى عند المصنع التاني');
-      render();
-      return;
-    }
-    DELETED_MOVE_IDS.add(b.dataset.del);
-    S.moves=S.moves.filter(m=>m.id!==b.dataset.del); const rel=releaseForMoves([m]); await saveTx(); toast('اتحذفت الحركة'+(rel?' — والإنتاج التلقائي اللي اتعمل عشانها اتلغى والخامات رجعت':'')); render();
-    if(m && m.reason==='صرف للفروع' && m.party){ const x=await boSyncDispenseToOrder(m.party, m.itemId, m.date); if(x) toast(`واتعدلت فاتورة «${m.party}» كمان: ${boLabel(x.l.name)} ← ${fmt(x.newSent)}`); } });
+    await mvDelete(b.dataset.del); });
   root.querySelectorAll('[data-delr]').forEach(b=>b.onclick=async()=>{
     if(!isOwner()) return toast('مسح الوصفات لصاحب النظام بس',1);
     S.recipes=S.recipes.filter(r=>r.id!==b.dataset.delr); await saveMain(); render();});
@@ -15752,6 +15829,14 @@ async function _act(a,d){
   if(a==='reval-open'){ ui.modal=revalModal(); return render(); }
   if(a==='cnt-add-open'){ ui._cc=/فحص الجرد/.test(ui.modal||'')?1:0; ui.modal=cntAddModal(d.id); render(); setTimeout(()=>{const e=document.getElementById('ca-q'); if(e) e.focus();},50); return; }
   if(a==='cnt-add-save'){ return cntAddSave(d.id); }
+  if(a==='er-open'){ await edreqLoad(true); ui.modal=edreqModal(d.id); return render(); }
+  if(a==='er-send'){ return edreqSend(d.id); }
+  if(a==='er-list'){ await edreqLoad(true); ui.modal=edreqListModal(); return render(); }
+  if(a==='er-ok'){ return edreqDecide(d.id,true); }
+  if(a==='er-no'){ return edreqDecide(d.id,false); }
+  if(a==='er-show'){ ui.modal=null; tab=d.dir==='in'?'in':'out'; const m=S.moves.find(x=>x.id===d.id); if(m){ ui.mvDay=m.date; ui.mvQ=(item(m.itemId)||{}).name||''; } render(); return; }
+  if(a==='er-seen'){ ui.erSeen=ui.erSeen||{}; EDREQ.forEach(x=>{ if(x.status!=='pending') ui.erSeen[x.id]=1; }); try{ localStorage.setItem('erSeen:'+FACTORY, JSON.stringify(ui.erSeen)); }catch(e){} return render(); }
+  if(a==='er-notif'){ try{ await Notification.requestPermission(); }catch(e){} ui.modal=edreqListModal(); return render(); }
   if(a==='cm-enter'){ ui.cntMob=1; ui.cmLoc=''; render(); await cmLoad(true); return render(); }
   if(a==='cm-exit'){ ui.cntMob=0; ui.cmLoc=''; return render(); }
   if(a==='cm-refresh'){ await cmLoad(true); return render(); }
@@ -16058,7 +16143,7 @@ async function boot(){
       const typing = document.activeElement && document.activeElement.hasAttribute('data-count');
       // كان التحديث التلقائي مقصور على تبويب الجرد بس — وسّعناه لكل الشاشات اللي بتعتمد على بيانات حية
       // (وارد، منصرف، طلبيات الفروع، استلام من مصانع) عشان صاحب النظام يشوف أي حركة يسجّلها المدير من غير ما يعمل ريفريش يدوي
-      const liveTabs = ['count','in','out','branchorders','inbox','dailystock','korders','purchase','prod'];
+      const liveTabs = ['count','in','out','branchorders','inbox','dailystock','korders','purchase','prod','dashboard'];
       // لو المستخدم واقف في أي خانة (بيختار صنف أو بيكتب كمية/سعر) ما نحدّثش الشاشة خالص — كانت بتمسح الصنف اللي اختاره
       const ae=document.activeElement, inField = ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && ae.id!=='lang-select';
       if(liveTabs.includes(tab) && !typing && !inField && !SUBMITTING && !DB.busy && !DB.dirty && !ui.modal){
