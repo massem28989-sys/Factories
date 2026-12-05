@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '04-12 · 12:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '05-12 · 14:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -2441,6 +2441,7 @@ async function pullAll(silent){
     const rc=await sbAll('stock_recipes?'+fEq()+'&select=*',{prefer:'return=representation'})||[];
     S.recipes=rc.map(r=>({id:r.id,name:r.name,outItemId:r.out_item,outQty:+r.out_qty,lines:r.lines||[]}));
     REC_SIG.clear(); S.recipes.forEach(r=>REC_SIG.set(r.id, recSig(r)));
+    brMkLoad();
     edreqLoad(true).then(()=>{ try{ if(!ui.erSeen) ui.erSeen=JSON.parse(localStorage.getItem('erSeen:'+FACTORY)||'{}'); }catch(e){ ui.erSeen={}; } render(); });
     const rn=await sbAll('stock_runs?'+fEq()+'&period=eq.'+encodeURIComponent(period)+'&select=*',{prefer:'return=representation'})||[];
     S.runs=rn.map(r=>({id:r.id,date:r.run_date,name:r.name,batches:+r.batches,outQty:+r.out_qty,cost:+r.cost}));
@@ -4475,7 +4476,7 @@ function finMonthExport(){
   // الفروع × الأقسام
   const BR={}, CATS=new Set(); const det=[];
   MV.filter(m=>m.dir==='out'&&m.reason==='صرف للفروع').forEach(m=>{ const b=m.party||'—', c=catOf(m.itemId), v=val(m); CATS.add(c); (BR[b]=BR[b]||{})[c]=n2((BR[b][c]||0)+v);
-    const it=item(m.itemId)||{}; det.push([m.date,b,it.name||'—',c,it.unit||'',+m.qty||0,n2(pr(m)),v]); });
+    const it=item(m.itemId)||{}; det.push([m.date,b,it.name||'—',c,it.unit||'',+m.qty||0,n2(pr(m)),v,...(Object.keys(BR_MK).length?[brDue(b,v)]:[])]); });
   const cats=[...CATS].sort((a,b)=>a.localeCompare(b,'ar'));
   const brs=Object.keys(BR).sort((a,b)=>{ const t=x=>Object.values(BR[x]).reduce((s,v)=>s+v,0); return t(b)-t(a); });
   // باقي المنصرف
@@ -4505,10 +4506,11 @@ function finMonthExport(){
     ...(()=>{ const SL2=MV.filter(m=>m.dir==='out'&&m.reason==='بيع خارجي'); if(!SL2.length) return []; const r=n2(SL2.reduce((t,m)=>t+(+m.qty||0)*salePx(m),0)), c=n2(SL2.reduce((t,m)=>t+val(m),0)); return [['  ↳ مبيعات خارجية: قيمة البيع',r,`التكلفة ${c} · الربح ${n2(r-c)} — التفصيل في «مبيعات خارجية»`]]; })(),
     ['± فرق الإنتاج والتقييم',resid,'فرق تكلفة الوصفات وتغيير الأسعار خلال الشهر (مش حركة فعلية)'],
     ['= مخزون آخر المدة (دفتري)',closing,'بالسعر الحالي — قارنه بالجرد الفعلي']],[34,18,60],1);
-  add('الفروع × الأقسام',[['الفرع','مركز التكلفة الإضافي',...cats,'الإجمالي'],...brs.map(b=>[b,finSubCC(b)||'⚠ مالوش كود',...cats.map(c=>BR[b][c]||0),sum(BR[b])]),['الإجمالي','',...cats.map(c=>n2(brs.reduce((s,b)=>s+(BR[b][c]||0),0))),brTot]],[30,14,...cats.map(()=>14),16],2);
+  const mkOn=Object.keys(BR_MK).length>0; const mkTot=n2(brs.reduce((t,b)=>t+(brDue(b,sum(BR[b]))-sum(BR[b])),0));
+  add('الفروع × الأقسام',[['الفرع','مركز التكلفة الإضافي',...cats,'الإجمالي',...(mkOn?['الإضافة %','المستحق على الفرع']:[])],...brs.map(b=>[b,finSubCC(b)||'⚠ مالوش كود',...cats.map(c=>BR[b][c]||0),sum(BR[b]),...(mkOn?[brMk(b)||'',brDue(b,sum(BR[b]))]:[])]),['الإجمالي','',...cats.map(c=>n2(brs.reduce((s,b)=>s+(BR[b][c]||0),0))),brTot]],[30,14,...cats.map(()=>14),16],2);
   // القيد: سطور الفروع بالأكواد كاملة — باقي السطور الحساب بتاعها بيتكتب في المالية
   const J=[['رقم الحساب','مركز التكلفة','مركز التكلفة الإضافي','الحساب / الفرع','مدين','دائن','البيان']];
-  brs.forEach(b=>J.push([FIN_ACC,FIN_CC,finSubCC(b)||'⚠ مالوش كود',b,sum(BR[b]),'','صرف بضاعة من المصنع '+per]));
+  brs.forEach(b=>J.push([FIN_ACC,FIN_CC,finSubCC(b)||'⚠ مالوش كود',b,brDue(b,sum(BR[b])),'','صرف بضاعة من المصنع '+per+(brMk(b)?` (التكلفة ${sum(BR[b])} + ${brMk(b)}%)`:'')]));
   // باقي المنصرف بالجهة: التالف، والتحويلات لعجمان والكنافة، والعجز
   const JL={}; const jk=(k,lbl,codes,v,note)=>{ const e=JL[k]||(JL[k]={lbl,codes,v:0,note}); e.v=n2(e.v+v); };
   MV.filter(m=>m.dir==='out'&&m.reason!=='صرف للفروع'&&!isProd(m)).forEach(m=>{ const v=val(m), pt=String(m.party||'');
@@ -4524,10 +4526,11 @@ function finMonthExport(){
   const SL=MV.filter(m=>m.dir==='out'&&m.reason==='بيع خارجي'); const saleRev=n2(SL.reduce((t,m)=>t+(+m.qty||0)*salePx(m),0)), saleCost=n2(SL.reduce((t,m)=>t+val(m),0));
   if(saleRev){ J.push(['⚠','','','عميل — مبيعات خارجية',saleRev,'','قيمة البيع '+per],['⚠','','','إيرادات مبيعات خارجية','',saleRev,'قيمة البيع '+per]); }
   J.push([...FIN_CODES.factory,'المصنع','',n2(brTot+jOut),'إجمالي المنصرف من مخزون المصنع '+per]);
-  J.push([],['','','','الإجمالي',n2(brTot+jOut+saleRev),n2(brTot+jOut+saleRev),'لازم المدين = الدائن']);
+  if(mkTot) J.push(['⚠','','','إيراد نسبة الإضافة على الفروع','',mkTot,'الفرق بين المستحق على الفروع والتكلفة '+per]);
+  J.push([],['','','','الإجمالي',n2(brTot+jOut+saleRev+mkTot),n2(brTot+jOut+saleRev+mkTot),'لازم المدين = الدائن']);
   J.push([],['تحت المراجعة — ما تترحلش الشهر ده'],['','','','عجز جرد',shortV,'','فروق جرد المصنع — مستنية تظبيط الوصفات والوحدات'],['','','','زيادة جرد','',n2(settleIn),'فروق جرد المصنع — مستنية تظبيط الوصفات والوحدات'],['','','','الصافي',n2(shortV-settleIn)>0?n2(shortV-settleIn):'',n2(settleIn-shortV)>0?n2(settleIn-shortV):'','لو اترحّل: الصافي ده بس على حساب فروقات الجرد']);
   add('قيد مقترح',J,[14,12,18,32,16,16,40],4);
-  add('تفاصيل صرف الفروع',[['التاريخ','الفرع','الصنف','القسم','الوحدة','الكمية','السعر يوم الصرف','القيمة'],...det.sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]))],[12,28,34,14,8,10,14,14],5);
+  add('تفاصيل صرف الفروع',[['التاريخ','الفرع','الصنف','القسم','الوحدة','الكمية','السعر يوم الصرف','القيمة',...(Object.keys(BR_MK).length?['المستحق على الفرع']:[])],...det.sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]))],[12,28,34,14,8,10,14,14],5);
   add('صرف تاني',[['التاريخ','النوع','الجهة','الصنف','الوحدة','الكمية','السعر','القيمة'],...other.sort((a,b)=>a[0].localeCompare(b[0]))],[12,20,20,34,8,10,12,14],5);
   if(SL.length){ add('مبيعات خارجية',[['التاريخ','العميل','الصنف','الوحدة','الكمية','سعر التكلفة','سعر البيع','التكلفة','قيمة البيع','الربح'],
     ...SL.map(m=>{ const it=item(m.itemId)||{}; const q=+m.qty||0, c=val(m), r=n2(q*salePx(m)); return [m.date,m.party||'',it.name||'—',it.unit||'',q,n2(pr(m)),salePx(m),c,r,n2(r-c)]; }).sort((a,b)=>a[0].localeCompare(b[0])),
@@ -4620,6 +4623,7 @@ function viewFinance(){
       ${hasFilter?`<button class="btn sm" data-act="fin-clear">كل الفترة</button>`:''}
       <button class="btn sm" data-act="var-open" style="margin-inline-start:auto">📊 تقرير الانحرافات</button><button class="btn sm" data-act="varc-open">🧾 فروق الجرد للإدارة</button>
       <button class="btn sm p" data-act="mgmt-xlsx">📑 تقرير الإدارة الشهري</button>
+      <button class="btn sm" data-act="brmk-open" title="فروع بتتحاسب بالتكلفة + نسبة">➕ إضافة على الفروع${Object.keys(BR_MK).length?` (${Object.keys(BR_MK).length})`:''}</button>
       <button class="btn sm p" data-act="fin-month-xlsx">📊 ملف المالية (Excel)</button>
       <button class="btn sm g" data-act="fin-export">تصدير CSV</button>
       <button class="btn sm" data-act="do-print">🖨️ طباعة</button>
@@ -4642,8 +4646,8 @@ function viewFinance(){
 
   ${branches.length?`<div class="panel"><h2>تكلفة الصرف لكل فرع <em>${branches.length}</em></h2>
     <div class="hint" style="padding:0 16px 8px">القيمة <b>بسعر يوم الصرف</b> — نفس الأسعار اللي في فواتير الفروع. عمود «بسعر النهارده» للمقارنة بس: الفرق بينهم = أثر تغيير الأسعار خلال الفترة.</div>
-    ${tbl('<th>الفرع</th><th class="n">القيمة (بسعر يوم الصرف)</th><th class="n">من صرف الفروع</th><th class="n">بسعر النهارده</th><th class="n">الفرق</th>',
-      (()=>{ const tot=branches.reduce((s,[,v])=>s+v,0); const NW=d.byBranchNow||{}; return branches.map(([b,v])=>{ const nw=n2(NW[b]||0), df=n2(nw-v); return `<tr><td>${esc(b)}</td><td class="n hl">${money(v)}</td><td class="n">${tot?Math.round(v/tot*1000)/10:0}%</td><td class="n" style="color:var(--muted)">${money(nw)}</td><td class="n" style="color:${Math.abs(df)<0.5?'var(--muted)':df>0?'var(--red)':'var(--green)'}">${Math.abs(df)<0.5?'—':(df>0?'+':'')+money(df)}</td></tr>`; }).join(''); })(),'')}
+    ${tbl('<th>الفرع</th><th class="n">القيمة (بسعر يوم الصرف)</th><th class="n">من صرف الفروع</th><th class="n">بسعر النهارده</th><th class="n">الفرق</th>'+(Object.keys(BR_MK).length?'<th class="n">المستحق على الفرع</th>':''),
+      (()=>{ const tot=branches.reduce((s,[,v])=>s+v,0); const NW=d.byBranchNow||{}; return branches.map(([b,v])=>{ const nw=n2(NW[b]||0), df=n2(nw-v); return `<tr><td>${esc(b)}${brMk(b)?` <span class="chip a" title="بيتحاسب بالتكلفة + ${brMk(b)}% ومن غير أسعار في الفاتورة">+${brMk(b)}%</span>`:''}</td><td class="n hl">${money(v)}</td><td class="n">${tot?Math.round(v/tot*1000)/10:0}%</td><td class="n" style="color:var(--muted)">${money(nw)}</td><td class="n" style="color:${Math.abs(df)<0.5?'var(--muted)':df>0?'var(--red)':'var(--green)'}">${Math.abs(df)<0.5?'—':(df>0?'+':'')+money(df)}</td>${Object.keys(BR_MK).length?`<td class="n" style="font-weight:700">${money(brDue(b,v))}</td>`:''}</tr>`; }).join(''); })(),'')}
   </div>`:''}
 
   <div class="panel"><h2>أعلى 10 أصناف تكلفة في المنصرف</h2>
@@ -6649,6 +6653,21 @@ async function mvDelete(id){ const b={dataset:{del:id}};
     S.moves=S.moves.filter(m=>m.id!==b.dataset.del); const rel=releaseForMoves([m]); await saveTx(); toast('اتحذفت الحركة'+(rel?' — والإنتاج التلقائي اللي اتعمل عشانها اتلغى والخامات رجعت':'')); render();
     if(m && m.reason==='صرف للفروع' && m.party){ const x=await boSyncDispenseToOrder(m.party, m.itemId, m.date); if(x) toast(`واتعدلت فاتورة «${m.party}» كمان: ${boLabel(x.l.name)} ← ${fmt(x.newSent)}`); }
 }
+/* ===== ➕ إضافة نسبة على فروع معينة (فروع ما بيتبعتلهاش فواتير بأسعار — بيتحاسبوا بالتكلفة + نسبة) =====
+   stock_settings k='br_markup' v={map:{branchName:pct}} */
+let BR_MK={};
+async function brMkLoad(){ if(!DB.on) return; try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.br_markup&select=v'); BR_MK=((r&&r[0]&&r[0].v)||{}).map||{}; }catch(e){} }
+function brMk(b){ const k=_finKey(b); for(const [n,p] of Object.entries(BR_MK)) if(_finKey(n)===k) return +p||0; return 0; }
+const brDue = (b,v) => n2(v*(1+brMk(b)/100));
+function brMkModal(){ const d=financeData(); const names=[...new Set([...Object.keys(d.byBranch||{}), ...Object.keys(BR_MK), ...Object.keys(((typeof KO!=='undefined'&&KO.cfg&&KO.cfg.pins)||{}))])].filter(b=>b&&b!=='—').sort((a,b)=>a.localeCompare(b,'ar'));
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:560px"><h3>➕ نسبة إضافة على الفروع</h3><div class="pad">
+    <div class="hint" style="line-height:1.8;margin-bottom:10px">للفروع اللي <b>ما بيتبعتلهاش فواتير بأسعار</b> وبتتحاسب بالتكلفة + نسبة. اكتب النسبة قصاد الفرع (مثلًا 10) — الباقي سيبه فاضي.<br>النسبة بتظهر في «المستحق على الفرع» وفي ملف المالية والقيد. <b>أذونات الفروع ما فيهاش أسعار أصلًا</b>.</div>
+    <div class="tblwrap" style="max-height:52vh;overflow:auto"><table><thead><tr><th>الفرع</th><th style="width:110px">الإضافة %</th></tr></thead><tbody>
+    ${names.map(b=>`<tr><td>${esc(b)}</td><td><input type="number" min="0" step="0.5" data-brmk="${esc(b)}" value="${brMk(b)||''}" placeholder="—" style="width:90px;text-align:center"></td></tr>`).join('')||'<tr><td colspan="2" class="empty">مفيش صرف فروع في الفترة دي</td></tr>'}
+    </tbody></table></div></div><div class="foot"><button class="btn p" data-act="brmk-save">حفظ</button><button class="btn" data-close="1">إلغاء</button></div></div></div>`; }
+async function brMkSave(){ const M={}; document.querySelectorAll('[data-brmk]').forEach(i=>{ const v=+i.value; if(v>0) M[i.dataset.brmk]=v; });
+  try{ await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'br_markup',v:{map:M}}]}); BR_MK=M; ui.modal=null; render(); toast(`✓ اتحفظ — ${Object.keys(M).length} فرع عليهم إضافة`); }
+  catch(e){ toast('ماتحفظش — جرّب تاني',1); } }
 function revalModal(){
   const rows=[];
   for(const it of S.items){ const p=+it.price||0; let v=0, zero=0, diffQ=0;
@@ -15829,6 +15848,8 @@ async function _act(a,d){
   if(a==='reval-open'){ ui.modal=revalModal(); return render(); }
   if(a==='cnt-add-open'){ ui._cc=/فحص الجرد/.test(ui.modal||'')?1:0; ui.modal=cntAddModal(d.id); render(); setTimeout(()=>{const e=document.getElementById('ca-q'); if(e) e.focus();},50); return; }
   if(a==='cnt-add-save'){ return cntAddSave(d.id); }
+  if(a==='brmk-open'){ await brMkLoad(); ui.modal=brMkModal(); return render(); }
+  if(a==='brmk-save'){ return brMkSave(); }
   if(a==='er-open'){ await edreqLoad(true); ui.modal=edreqModal(d.id); return render(); }
   if(a==='er-send'){ return edreqSend(d.id); }
   if(a==='er-list'){ await edreqLoad(true); ui.modal=edreqListModal(); return render(); }
