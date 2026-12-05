@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '05-12 · 14:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '05-12 · 17:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8595,7 +8595,7 @@ function smartOrderPanel(){
         <div class="hint">${c.on.length} صنف · حوالي ${fmt(n2(c.val))} د.إ</div></div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <button class="btn sm ghost" data-act="so-edit" data-s="${esc(c.sup)}" title="إعدادات">⚙</button>
-          ${c.sup?`<button class="btn ${appr?'':'g'}" data-act="so-send" data-s="${esc(c.sup)}" ${c.on.length?'':'disabled'} style="font-weight:700">${appr?'📨 ابعت للموافقة':`📲 ابعت ${phone==='group'?'للجروب':'واتساب'}`}</button>`:''}
+          ${c.sup?`<button class="btn ${appr?'':'g'}" data-act="so-send" data-s="${esc(c.sup)}" ${c.on.length?'':'disabled'} style="font-weight:700">${appr?'📨 ابعت للموافقة':'✅ تأكيد الطلب'}</button>`:''}
         </div></div>
       ${SO.edit[c.sup]&&c.sup?`<div class="so-set">بنطلب منه كل ${own?`<input type="number" min="1" step="1" data-so-cyc="${esc(c.sup)}" value="${supCycle(c.sup)}" style="width:46px;text-align:center">`:`<b>${supCycle(c.sup)}</b>`} يوم
         · <label><input type="checkbox" data-so-daily="${esc(c.sup)}" ${c.daily?'checked':''} ${own?'':'disabled'}> طلبية يومية ثابتة</label>
@@ -8642,7 +8642,7 @@ function smartOrderPanel(){
   <div class="panel" style="border:2px solid var(--brand)">
     <h2>🛒 قايمة الطلب <em>${cards.reduce((t,c)=>t+c.on.length,0)}</em></h2>
     <div class="pad" style="padding-top:0">
-      <div class="hint" style="margin-bottom:10px;line-height:1.8">هنا بس الأصناف اللي <b>هتخلص قبل التوريد الجاي</b>. الكمية = اللي ناقص عشان المخزن يكفي لحد التوريد الجاي — والرصيد + اللي جاي في الطريق محسوبين. مش محتاج تحسب حاجة: راجع و<b>دوس «ابعت واتساب»</b>.</div>
+      <div class="hint" style="margin-bottom:10px;line-height:1.8">هنا بس الأصناف اللي <b>هتخلص قبل التوريد الجاي</b>. الكمية = اللي ناقص عشان المخزن يكفي لحد التوريد الجاي — والرصيد + اللي جاي في الطريق محسوبين. مش محتاج تحسب حاجة: راجع ودوس <b>«✅ تأكيد الطلب»</b> — بتطلعلك صورة الطلب منسوخة، الزقها في واتساب المورد.</div>
       ${sentT.length?`<div style="margin-bottom:10px;font-size:13.5px;color:#2E6B1F">✓ اتبعت النهارده لـ: ${sentT.map(esc).join('، ')}</div>`:''}
       ${cards.length?(()=>{ let sel=cards.find(c=>c.sup===SO.pick); if(!sel){ sel=cards[0]; SO.pick=sel.sup; }
         return `<div class="so-split"><div class="so-side">${cards.map(c=>{ const red=c.list.some(r=>r.on&&r.daysLeft!=null&&r.daysLeft<1);
@@ -14362,9 +14362,15 @@ async function _act(a,d){
       return { id:uid('pr'), groupId:gid, itemId:r.it.id, itemName:r.it.name, unit:r.it.unit, qty:n2(r.qty), ...(pk?{orderQty:Math.round(r.qty/r.it.packSize), orderUnit:r.it.packUnit, orderSize:+r.it.packSize}:{}),
         supplier:d.s, note:'', needDate, status:needAppr?'pending':'approved', ...(needAppr?{}:{decidedAt:at}), requestedBy:by, createdAt:at }; });
     PURCHASE_REQUESTS.push(...reqs); const SO=ui.so; rows.forEach(r=>{ delete SO.qty[r.it.id]; delete SO.off[r.it.id]; SO.extra=SO.extra.filter(x=>x!==r.it.id); });
-    if(a==='so-send' && !needAppr){ prWaOpen(gid); return; } // بيفتح الواتساب على طول وبيحفظ
+    // ✅ تأكيد الطلب: بيحفظ وبيطلّع صورة أمر الشراء ومنسوخة جاهزة — تلزقها في واتساب المورد
+    let copied=false;
+    if(a==='so-send' && !needAppr){ const blobP=poImage(reqs, poLang()); // لازم النسخ يبدأ جوه ضغطة الزرار
+      try{ await navigator.clipboard.write([new ClipboardItem({'image/png':blobP})]); copied=true; }catch(e){} }
     PR_BUSY=true; const ok=await savePurchaseRequests(); PR_BUSY=false;
     if(!ok){ PURCHASE_REQUESTS.splice(-reqs.length); return toast('حصل خطأ أثناء الحفظ، حاول تاني',1); }
+    if(a==='so-send' && !needAppr){ if(copied){ const at2=new Date().toISOString(); reqs.forEach(r=>{ r.sentToSupplierAt=at2; r.sentAs='image'; }); savePurchaseRequests(); }
+      await poPreview(gid); render();
+      return toast(copied?`✅ طلب ${d.s} اتأكد — الصورة اتنسخت، افتح واتساب المورد ودوس لصق (Ctrl+V)`:`✅ طلب ${d.s} اتأكد — دوس «نسخ الصورة» أو «مشاركة» تحت`); }
     toast(needAppr?`طلب ${d.s} مستني موافقة صاحب النظام`:`اتعمل طلب ${d.s} — ابعته من «طلبات جاهزة تتبعت»`); return render(); }
   if(a==='so-order'){
     if(PR_BUSY) return toast('لسه بيتحفظ — استنى ثانية',1);
