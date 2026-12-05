@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '05-12 · 14:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '05-12 · 14:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6668,6 +6668,17 @@ function brMkModal(){ const d=financeData(); const names=[...new Set([...Object.
 async function brMkSave(){ const M={}; document.querySelectorAll('[data-brmk]').forEach(i=>{ const v=+i.value; if(v>0) M[i.dataset.brmk]=v; });
   try{ await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'br_markup',v:{map:M}}]}); BR_MK=M; ui.modal=null; render(); toast(`✓ اتحفظ — ${Object.keys(M).length} فرع عليهم إضافة`); }
   catch(e){ toast('ماتحفظش — جرّب تاني',1); } }
+function closeSplitModal(later){ const P=S.period; const [y,m]=P.split('-').map(Number); const nx=periodLabel(`${m===12?y+1:y}-${String(m===12?1:m+1).padStart(2,'0')}`);
+  const days=[...new Set(later.map(x=>x.date))].sort(); const nIn=later.filter(x=>x.dir==='in').length, nOut=later.length-nIn;
+  const counted=S.items.filter(it=>S.counts[it.id]!==undefined).length;
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:560px"><h3>🗓️ إقفال ${periodLabel(P)} متأخر</h3><div class="pad" style="line-height:1.9">
+    <div>فيه <b>${later.length} حركة</b> متسجلة بتواريخ ${esc(nx)} (${esc(days[0])}${days.length>1?' → '+esc(days[days.length-1]):''}) — ${nIn} وارد و${nOut} منصرف.</div>
+    <div class="chip g" style="margin:8px 0">✓ الحركات دي هتتنقل لـ${esc(nx)} وتفضل زي ما هي — مش هتتحسب على ${periodLabel(P)}</div>
+    <div style="margin-top:8px"><b>الجرد المكتوب (${counted} صنف) اتعمل إمتى؟</b></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:8px;margin-top:6px;cursor:pointer"><input type="radio" name="cw" value="end" ${counted?'':'disabled'}><span><b>آخر ${periodLabel(P)}</b> — قبل حركات ${esc(nx)}<br><span class="hint">الجرد بيبقى رصيد آخر الشهر زي ما هو</span></span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:8px;margin-top:6px;cursor:pointer"><input type="radio" name="cw" value="now" ${counted?'':'checked'}><span><b>النهارده</b> — بعد حركات ${esc(nx)}<br><span class="hint">النظام بيطرح صافي حركات ${esc(nx)} من الجرد عشان يطلع رصيد آخر ${periodLabel(P)} — وأول المدة الجديد يبقى صح</span></span></label>
+    ${counted?'':`<div class="chip a" style="margin-top:8px">لسه مفيش جرد مكتوب — لو قفلت كده الأصناف هتاخد رصيدها الدفتري. الأحسن تجرد النهارده الأول وبعدين تقفل.</div>`}
+  </div><div class="foot"><button class="btn p" data-act="close-month" data-split="1" data-skipcheck="1">🔒 اقفل ${periodLabel(P)} وانقل الحركات</button><button class="btn" data-close="1">إلغاء</button></div></div></div>`; }
 function revalModal(){
   const rows=[];
   for(const it of S.items){ const p=+it.price||0; let v=0, zero=0, diffQ=0;
@@ -15931,22 +15942,32 @@ async function _act(a,d){
     return;
   }
   if(a==='close-month'){
-    { const I=cntIssues(); if(I.n && !d.skipcheck && confirm(`🩺 قبل الإقفال: الفحص لقى ${I.n} ملاحظة في الجرد (رقم عشري غلط، رقم متكرر، صفر وليه رصيد، أو صنف ما اتعدّش).\n\nتفتح الفحص تبص عليهم الأول؟ (OK = افتح الفحص · Cancel = كمّل الإقفال)`)){ await cntAddsLoad(); ui.modal=cntCheckModal(); return render(); } }
+    { const I=cntIssues(); if(I.n && !d.skipcheck && !d.split && confirm(`🩺 قبل الإقفال: الفحص لقى ${I.n} ملاحظة في الجرد (رقم عشري غلط، رقم متكرر، صفر وليه رصيد، أو صنف ما اتعدّش).\n\nتفتح الفحص تبص عليهم الأول؟ (OK = افتح الفحص · Cancel = كمّل الإقفال)`)){ await cntAddsLoad(); ui.modal=cntCheckModal(); return render(); } }
     { const empty=S.items.filter(it=>S.counts[it.id]===undefined).length;
-      if(!confirm(`إقفال ${periodLabel(S.period)}؟ الجرد الفعلي هيبقى أول المدة للشهر الجاي.`+
+      if(!d.split && !confirm(`إقفال ${periodLabel(S.period)}؟ الجرد الفعلي هيبقى أول المدة للشهر الجاي.`+
         (empty?`\n\n⚠️ فيه ${empty} صنف ما اتكتبلوش رقم في الجرد — هياخدوا رصيدهم الدفتري زي ما هو (مش صفر).\nلو دول مش موجودين فعلًا، دوس «إلغاء» ودوس «اللي فاضي = صفر» الأول.`:''))) return; }
-    { const later=S.moves.filter(m=>String(m.date||'').slice(0,7)>S.period);
-      if(later.length && !confirm(`⚠️ فيه ${later.length} حركة متسجلة بتاريخ بعد ${periodLabel(S.period)} (زي ${later[0].date}).\nالإقفال هيحسبهم على الشهر ده ويأرشفهم معاه، ومش هيظهروا في الشهر الجديد.\n\nده صح بس لو الجرد اتعمل بعد الحركات دي (يعني الجرد شايفها). لو الحركات دي حصلت بعد الجرد، دوس «إلغاء» وامسحها وسجّلها تاني بعد الإقفال.\n\nتكمّل؟`)) return; }
+    const later=S.moves.filter(m=>String(m.date||'').slice(0,7)>S.period);
+    let split=null; // إقفال متأخر: حركات الشهر الجديد بتتنقل له بدل ما تتحسب على الشهر اللي بيتقفل
+    if(later.length){ if(!d.split){ ui.modal=closeSplitModal(later); return render(); }
+      const w=(document.querySelector('input[name="cw"]:checked')||{}).value; if(!w) return toast('اختار الجرد اتعمل إمتى',1); split={when:w}; ui.modal=null; }
     const g=await guardBulk('إقفال شهر '+S.period); if(!g) return;
-    const t=totals(); const closedPeriod=S.period; const closedMoves=S.moves.filter(m=>m.dir==='in'&&m.invoice).map(m=>({...m}));
-    S.closed.push({period:closedPeriod,value:t.value,date:today(),
-      items:S.items.map(i=>({id:i.id,name:i.name,unit:i.unit,openingBefore:i.opening,closing:(S.counts[i.id]!==undefined?+S.counts[i.id]:calc(i).book),price:i.price}))});
-    for(const it of S.items){ const c=calc(it); it.opening = c.has? c.real : c.book; }
-    S.moves=[]; S.counts={}; S.runs=[];
+    const closedPeriod=S.period; const isLater=m=>String(m.date||'').slice(0,7)>closedPeriod;
+    const keepMv=split?S.moves.filter(isLater):[], keepRuns=split?(S.runs||[]).filter(r=>String(r.date||'').slice(0,7)>closedPeriod):[];
+    const net={}; keepMv.forEach(m=>{ net[m.itemId]=n2((net[m.itemId]||0)+(m.dir==='in'?1:-1)*(+m.qty||0)); });
+    // رصيد آخر الشهر: لو الجرد اتعمل النهارده (بعد حركات الشهر الجديد) بنطرح صافي الحركات دي منه
+    const closeOf=it=>{ const c=calc(it); const nt=net[it.id]||0; if(c.has) return split&&split.when==='now'?n2(c.real-nt):c.real; return split?n2(c.book-nt):c.book; };
+    const CL={}; S.items.forEach(it=>CL[it.id]=closeOf(it));
+    const closedMoves=S.moves.filter(m=>m.dir==='in'&&m.invoice&&!(split&&isLater(m))).map(m=>({...m}));
+    S.closed.push({period:closedPeriod,value:n2(S.items.reduce((t,i)=>t+Math.max(0,CL[i.id])*(+i.price||0),0)),date:today(),...(split?{lateClose:{carried:keepMv.length,countWhen:split.when}}:{}),
+      items:S.items.map(i=>({id:i.id,name:i.name,unit:i.unit,openingBefore:i.opening,closing:CL[i.id],price:i.price}))});
+    for(const it of S.items){ it.opening = CL[it.id]; }
+    if(DB.on && keepRuns.length){ try{ const list=keepRuns.map(r=>'"'+String(r.id).replace(/"/g,'')+'"').join(','); await sb('stock_runs?'+fEq()+'&id=in.('+encodeURIComponent(list)+')',{method:'DELETE'}); }catch(e){} }
+    keepMv.forEach(m=>MOVE_SIG.delete(m.id)); // تترفع تاني بالشهر الجديد
+    S.moves=keepMv; S.counts={}; S.runs=keepRuns;
     const [y,m]=closedPeriod.split('-').map(Number); const nd=new Date(y,m,1);
     S.period=`${nd.getFullYear()}-${String(nd.getMonth()+1).padStart(2,'0')}`;
     await saveMain(); await saveTx(); await sset(KEY_HIST,{periods:S.closed}); await logOp(g, 'اتقفل '+closedPeriod+' وبدأ '+S.period);
-    toast('الشهر اتقفل — بدأنا '+periodLabel(S.period)); render();
+    toast('الشهر اتقفل — بدأنا '+periodLabel(S.period)+(split?` · ${keepMv.length} حركة اتنقلت للشهر الجديد`:'')); render();
     if(DB.on){
       try{
         toast('بيجهّز ملف صور فواتير '+periodLabel(closedPeriod)+'…');
@@ -16006,7 +16027,9 @@ async function _act(a,d){
           it.opening = n2(it.opening - net);
         }
       }
+      { const cur=(last.lateClose&&S.moves.length)?S.moves.slice():[]; // إقفال متأخر: حركات الشهر الجديد ترجع مع الشهر ده
       S.moves = mv.map(m=>({id:m.id,dir:m.dir,itemId:m.item_id,qty:+m.qty,price:+m.price,party:m.party,reason:m.reason,date:m.move_date}));
+      const ids=new Set(S.moves.map(m=>m.id)); cur.forEach(m=>{ if(!ids.has(m.id)){ S.moves.push(m); MOVE_SIG.delete(m.id); } }); }
       S.counts = {}; ct.forEach(c=>S.counts[c.item_id]=+c.qty);
       S.runs = [];
       S.period = last.period;
