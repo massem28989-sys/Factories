@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '05-12 · 17:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '05-12 · 17:35'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -4932,6 +4932,9 @@ async function ucApply(){ const U=ucState(), c=ucCalc(); if(!c||!c.f) return; co
   if(S.counts[it.id]!=null){ S.counts[it.id]=q(+S.counts[it.id]); COUNT_TOUCHED[it.id]=Date.now(); }
   S.recipes.forEach(r=>{ (r.lines||[]).forEach(l=>{ if(l.itemId===it.id){ const o=(U.rq||{})[r.id]; l.qty=(o!=null&&o!==''&&+o>=0)?+o:q(+l.qty||0); } }); if(r.outItemId===it.id) r.outQty=q(+r.outQty||0); });
   S.unitConv=S.unitConv||{}; S.unitConv[it.id]=S.unitConv[it.id]||{}; S.unitConv[it.id].uc={from:oldU,to:U.unit,f:+f.toFixed(6),at:today()};
+  // صرف الفروع: الصنف اللي بيتطابق معاه — معامل التحويل بيتقسم على نفس النسبة، ولو الوحدتين بقوا زي بعض «الوزن الفعلي» بيتشال
+  try{ Object.keys(S.boConv||{}).forEach(n=>{ const m=findMatchingLocalItem(n); if(!m||m.id!==it.id) return; const nv=+((+S.boConv[n]||0)/f).toFixed(4); if(Math.abs(nv-1)<0.01) delete S.boConv[n]; else S.boConv[n]=nv; });
+    Object.keys(S.boWeigh||{}).forEach(n=>{ const m=findMatchingLocalItem(n); if(m&&m.id===it.id&&normUnit(branchUnitOf(n))===normUnit(U.unit)) delete S.boWeigh[n]; }); }catch(e){}
   try{ await fetchPurchaseRequests(); if(prUnitFixAll()) await savePurchaseRequests(); }catch(e){}
   if(S.unitConv && S.unitConv[it.id]){ delete S.unitConv[it.id].nom; Object.keys(S.unitConv[it.id]).filter(k=>/^rcv:/.test(k)).forEach(k=>delete S.unitConv[it.id][k]); }
   try{ const ak=driftAck(); ak[it.id]=n2((+it.opening||0)*(+it.price||0)); localStorage.setItem(driftAckKey(),JSON.stringify(ak)); }catch(e){}
