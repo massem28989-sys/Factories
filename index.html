@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '06-12 · 11:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '06-12 · 14:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6201,6 +6201,7 @@ function viewBranchOrders(){
           <td class="n">${(o.items||[]).length}</td>
           <td class="n" style="font-size:12px">${o.submittedAt?new Date(o.submittedAt).toLocaleString(LANG==='en'?'en-GB':'ar-EG'):'—'}</td>
           <td style="white-space:nowrap"><button class="btn sm" data-boorder="${i}">${open?'إخفاء':'عرض التفاصيل'}</button>
+            <button class="btn sm" data-act="bo-print" data-v="blind" data-b="${esc(o.branch)}" title="ورقة استلام الفرع ده (الأصناف من غير كميات)">🖨️ ورقة الاستلام</button>
             ${(()=>{ const L=(o.items||[]).filter(l=>+l.qty>0); const dn=L.filter(l=>l.brDisp||l.sent!=null).length;
               return dn>=L.length&&L.length?`<span class="chip g">✓ اتصرف</span>`:`<button class="btn sm g" data-act="bo-disp-branch" data-b="${esc(o.branch)}">🚚 اصرف الفرع ده${dn?` (${L.length-dn} باقي)`:''}</button>`; })()}</td>
         </tr>${open?`<tr><td colspan="5" style="background:#F7FAFB;padding:12px">
@@ -13759,7 +13760,7 @@ function stkPrint(test){ const P=ui.stk; const rows=stkCollect(P.keys); if(!rows
     .dt{font-size:8pt;text-align:left;margin:1.6mm 0 0 1mm}img{position:absolute;right:2mm;bottom:2mm;width:15mm;height:15mm;object-fit:contain}
     @media screen{body{background:#ddd;display:flex;flex-wrap:wrap;gap:4mm;padding:4mm}.lb{background:#fff}}
   </style></head><body>${h}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
-function boPrint(kind, lang){
+function boPrint(kind, lang, onlyBr){
   const BL = kind==='blind'; if(BL) kind='branches'; // ورقة استلام للفرع: الأصناف بس من غير الكميات (عشان الاستلام على العمى)
   const EN = lang==='en' && kind==='branches';
   const UIEN = EN || LANG==='en'; // واجهة البرنامج إنجليزي ← شيتات التحضير كمان بتطلع إنجليزي
@@ -13772,7 +13773,8 @@ function boPrint(kind, lang){
   // أحدث طلبية لكل فرع (نفس اللي بيظهر في جداول التعديل) + لو فيه أكتر من طلبية بنجمعهم في الطباعة
   const byBranch=new Map();
   BO.orders.forEach(o=>{ const m=byBranch.get(o.branch)||new Map(); (o.items||[]).forEach(it=>{ if(!(+it.qty>0)) return; const k=it.name; const cur=m.get(k)||{name:it.name,unit:it.unit,qty:0}; cur.qty=n2(cur.qty+(+it.qty||0)); m.set(k,cur); }); byBranch.set(o.branch,m); });
-  const branches=[...byBranch.keys()].sort((a,b)=>a.localeCompare(b,'ar'));
+  const branches=[...byBranch.keys()].filter(b=>!onlyBr||b===onlyBr).sort((a,b)=>a.localeCompare(b,'ar'));
+  if(onlyBr && !branches.length){ w.close(); return toast('مفيش أصناف في طلبية الفرع ده',1); }
   const lbl = n => { const all=[...CORE_ITEMS,...APPETIZER_ITEMS,...NADER_SAUCES]; const f=all.find(x=>x.name===n); return f?f.label:n; };
   const groups=[['الأصناف الأساسية',CORE_ITEMS],['المقبلات والصوصات',APPETIZER_ITEMS],...(NADER_SAUCES.length?[['صوصات نادر',NADER_SAUCES]]:[]),['أصناف إضافية',extraItemsList()]];
   const head=(t,sub)=>`<div class="hd">${logo?`<img src="${logo}">`:''}<div><h1>${esc(t)}</h1><div class="s">${fac?esc(fac)+' · ':''}${esc(dayTxt)}${sub?' · '+esc(sub):''}</div></div><div class="r">${UIEN?'Printed':'اتطبعت'} ${new Date().toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div>`;
@@ -15237,7 +15239,7 @@ async function _act(a,d){
   if(a==='bo-br-toggle'){ if(!S.boHidden) S.boHidden={}; if(S.boHidden[d.b]) delete S.boHidden[d.b]; else S.boHidden[d.b]=1; await saveMain(); ui.modal=boBranchesModal(); return render(); }
   if(a==='bo-br-add'){ const n=prompt('اسم الفرع زي ما بيظهر في طلبيات الفروج بالظبط:'); if(!n||!n.trim()) return; if(!S.boSeen) S.boSeen={}; S.boSeen[n.trim()]=S.boSeen[n.trim()]||''; if(S.boHidden) delete S.boHidden[n.trim()]; await saveMain(); ui.modal=boBranchesModal(); return render(); }
   if(a==='bo-range-toggle'){ BO.showRange=!BO.showRange; return render(); }
-  if(a==='bo-print'){ return boPrint(d.v, d.lang); }
+  if(a==='bo-print'){ return boPrint(d.v, d.lang, d.b); }
   if(a==='stk-open'){ if(!BO.orders.length) return toast('مفيش طلبيات — اختار اليوم الأول',1); stkExpLoad().then(()=>{ ui.stk={keys:['meat','appet','veg','nader'], d:today(), br:(()=>{ try{ return localStorage.getItem('stkBr')==='1'; }catch(e){ return false; } })()}; ui.modal=stkModal(); render(); stkBind(); }); return; }
   if(a==='stk-print'){ return stkPrint(!!d.t); }
   if(a==='bo-recv'){ ui.modal=boRecvModal(); return render(); }
