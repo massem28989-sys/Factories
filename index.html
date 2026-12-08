@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '08-12 · 18:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '08-12 · 19:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12635,7 +12635,14 @@ function cntAutoGroups(){
   sorted.forEach((x,i)=>{ acc+=x.v+x.sv*0.3; G[x.it.id]= (i<30 && acc/tot<=0.72) || i<12 ? 'A' : acc/tot<=0.93 ? 'B' : 'C'; });
   return G;
 }
-function cntGroupOf(id, auto){ const m=(S.cntGrp||{})[id]; if(m) return m; return (auto||cntAutoGroups())[id]||''; }
+function cntGroupOf(id, auto){ const m=(S.cntGrp||{})[id]; if(m) return m; const g=(auto||cntAutoGroups())[id]||'';
+  // بعد ما اتحددت قايمة «كل يوم» بإيد (أصناف جرد الأحد) — الباقي اللي البرنامج كان هيحطه كل يوم يبقى يوم ويوم
+  return (g==='A' && S.cntGrp && S.cntGrp.__sun1) ? 'B' : g; }
+// أصناف جرد يوم الأحد 6/12 (مصنع الفروج) — تتجرد كل يوم
+const CNT_SUNDAY_IDS=['f098','f106','f110','f095','f096','f097','f105','f094','f092','ilf0fqmj','icfrq34g','f093','f099','imvrqke80khul','f107','f102','f103','f180','f170','f169','f397','f393',
+  'f187','f365','f174','f001','ijh2rlux','f026','ik2sksm4','f007','f158','f005','f021','f038','f201','f161','f022','f153','f009','f033','f148','iyynnsf9','f013','f011','f150','f157','f040','imwbv9xa0b7sk'];
+async function cntSundayInit(){ if(!/فروج|farooj/i.test(String(FACTORY))) return; S.cntGrp=S.cntGrp||{}; if(S.cntGrp.__sun1) return;
+  let n=0; CNT_SUNDAY_IDS.forEach(id=>{ if(item(id)){ S.cntGrp[id]='A'; n++; } }); S.cntGrp.__sun1=1; try{ await saveMain(); }catch(e){} toast(`✓ ${n} صنف من جرد الأحد بقوا بيتجردوا كل يوم`); }
 const CNT_LBL={A:'أ — كل يوم',B:'ب — يوم ويوم',C:'ج — مرة في الأسبوع',X:'مش بيتجرد'};
 function cntDayNo(D){ return Math.floor(new Date(D+'T12:00:00').getTime()/864e5); }
 function cntPlan(D){
@@ -12661,6 +12668,7 @@ function cntPartsTotal(it,pv){ let t=0, any=false; cntUnitsOf(it).forEach(x=>{ c
 function cntPartsText(it,pv){ const parts=[]; cntUnitsOf(it).forEach(x=>{ const v=pv&&pv[x.k]; if(v!==undefined&&v!==''&&!isNaN(+v)&&+v!==0) parts.push(`${+v} ${x.u}${x.k!=='b'?` (${x.f})`:''}`); });
   if(!parts.length){ const z=cntUnitsOf(it).some(x=>pv&&pv[x.k]!==undefined&&pv[x.k]!==''); return z?`0 ${it.unit||''}`:''; } return parts.join(' + '); }
 function cntModal(){
+  if(S.cntGrp===undefined || !(S.cntGrp||{}).__sun1) setTimeout(()=>{ if(!(S.cntGrp||{}).__sun1 && /فروج|farooj/i.test(String(FACTORY))) cntSundayInit().then(()=>{ if(ui.cnt){ ui.modal=cntModal(); render(); cntBind(); } }); },0);
   const P=ui.cnt||(ui.cnt={D:today(), edit:false, vals:{}}); const L=cntPlan(P.D);
   const left=L.list.filter(x=>!x.done).length;
   const row=x=>`<tr style="${x.done?'opacity:.55':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div></td>
@@ -14987,6 +14995,7 @@ async function _act(a,d){
     S.cntMid=S.cntMid||{}; if(!u.trim()){ delete S.cntMid[it.id]; await saveMain(); ui.modal=cntModal(); render(); cntBind(); return toast('اتشالت'); }
     const f=parseFloat(prompt(`الـ«${u.trim()}» الواحد فيه كام ${it.unit}؟`, cur.f||'')); if(!(f>0)) return toast('اكتب رقم صح',1);
     S.cntMid[it.id]={u:u.trim(), f}; await saveMain(); ui.modal=cntModal(); render(); cntBind(); return toast(`✓ 1 ${u.trim()} = ${fmt(f)} ${it.unit}`); }
+  if(a==='cnt-sun'){ if(S.cntGrp) delete S.cntGrp.__sun1; await cntSundayInit(); ui.modal=cntModal(); render(); cntBind(); return; }
   if(a==='cnt-go'){ const P=ui.cnt; const L=cntPlan(P.D); const rows=L.list.filter(x=>!x.done && P.vals[x.it.id]!=null && parseQtyExpr(P.vals[x.it.id]).length)
       .map(x=>{ const parts=parseQtyExpr(P.vals[x.it.id]); return {raw:x.it.name+' '+String(P.vals[x.it.id]).trim(), name:x.it.name, qty:parts[0].qty, unit:parts[0].unit, parts, itemId:x.it.id}; });
     if(!rows.length) return toast('اكتب الفعلي لصنف واحد على الأقل',1);
