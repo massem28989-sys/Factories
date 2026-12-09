@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '08-12 · 19:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '09-12 · 20:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12656,6 +12656,11 @@ function cntPlan(D){
   return {D, list:[...A,...Bt,...Ct].map(x=>({...x, done:done.has(x.it.id)})), A:A.length, B:B.length, C:C.length, all};
 }
 // 📦 خانات الجرد بالوحدات: كرتونة + وحدة وسط (حبة/جالون/باكت…) + وحدة الصنف — والسيستم بيجمعهم ويحوّلهم
+// 💾 مسودة الجرد: اللي اتكتب بيتحفظ على الجهاز أول بأول — لو خرجت لتبويب تاني أو الصفحة اتقفلت يرجع زي ما هو
+const cntDraftKey = D => 'cntDraft:'+FACTORY+':'+D;
+function cntDraftLoad(D){ try{ return JSON.parse(localStorage.getItem(cntDraftKey(D))||'null'); }catch(e){ return null; } }
+function cntDraftSave(P){ try{ localStorage.setItem(cntDraftKey(P.D), JSON.stringify({vals:P.vals||{}, parts:P.parts||{}, at:Date.now()})); }catch(e){} }
+function cntDraftClear(D){ try{ localStorage.removeItem(cntDraftKey(D)); }catch(e){} }
 function cntUnitsOf(it){ const U=[]; if(+it.packSize>0 && it.packUnit && unitKey(it.packUnit)!==unitKey(it.unit)) U.push({k:'p',u:it.packUnit,f:+it.packSize});
   const m=(S.cntMid||{})[it.id]; if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
 function cntUnitInputs(it,P){ const U=cntUnitsOf(it); const pv=(P.parts||{})[it.id]||{};
@@ -12669,7 +12674,9 @@ function cntPartsText(it,pv){ const parts=[]; cntUnitsOf(it).forEach(x=>{ const 
   if(!parts.length){ const z=cntUnitsOf(it).some(x=>pv&&pv[x.k]!==undefined&&pv[x.k]!==''); return z?`0 ${it.unit||''}`:''; } return parts.join(' + '); }
 function cntModal(){
   if(S.cntGrp===undefined || !(S.cntGrp||{}).__sun1) setTimeout(()=>{ if(!(S.cntGrp||{}).__sun1 && /فروج|farooj/i.test(String(FACTORY))) cntSundayInit().then(()=>{ if(ui.cnt){ ui.modal=cntModal(); render(); cntBind(); } }); },0);
-  const P=ui.cnt||(ui.cnt={D:today(), edit:false, vals:{}}); const L=cntPlan(P.D);
+  const P=ui.cnt||(ui.cnt={D:today(), edit:false, vals:{}});
+  if(P._restored!==P.D){ P._restored=P.D; const dr=cntDraftLoad(P.D); if(dr){ P.vals={...(dr.vals||{}), ...(P.vals||{})}; P.parts={...(dr.parts||{}), ...(P.parts||{})}; } }
+  const L=cntPlan(P.D);
   const left=L.list.filter(x=>!x.done).length;
   const row=x=>`<tr style="${x.done?'opacity:.55':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div></td>
     <td><span class="chip ${x.g==='A'?'r':x.g==='B'?'a':'b'}">${x.g==='A'?'أ':x.g==='B'?'ب':'ج'}</span></td>
@@ -12691,9 +12698,9 @@ function cntModal(){
 function cntBind(){
   const P=ui.cnt; if(!P) return;
   const d=$('#cnt-date'); if(d) d.onchange=()=>{ P.D=d.value; P.vals={}; ui.modal=cntModal(); render(); cntBind(); };
-  document.querySelectorAll('[data-cntv]').forEach(i=>i.oninput=()=>{ P.vals[i.dataset.cntv]=i.value; });
+  document.querySelectorAll('[data-cntv]').forEach(i=>i.oninput=()=>{ P.vals[i.dataset.cntv]=i.value; cntDraftSave(P); });
   document.querySelectorAll('[data-cntp]').forEach(i=>i.oninput=()=>{ const [id,k]=i.dataset.cntp.split('|'); const it=item(id); if(!it) return; P.parts=P.parts||{}; const pv=(P.parts[id]=P.parts[id]||{}); pv[k]=i.value;
-    const t=cntPartsText(it,pv); if(t) P.vals[id]=t; else delete P.vals[id]; const tot=cntPartsTotal(it,pv); const h=document.querySelector(`[data-cnttot="${id}"]`); if(h) h.textContent=tot!=null?`= ${fmt(tot)} ${it.unit||''}`:''; });
+    const t=cntPartsText(it,pv); if(t) P.vals[id]=t; else delete P.vals[id]; cntDraftSave(P); const tot=cntPartsTotal(it,pv); const h=document.querySelector(`[data-cnttot="${id}"]`); if(h) h.textContent=tot!=null?`= ${fmt(tot)} ${it.unit||''}`:''; });
   document.querySelectorAll('[data-cntg]').forEach(sl=>sl.onchange=async()=>{ S.cntGrp=S.cntGrp||{}; if(sl.value) S.cntGrp[sl.dataset.cntg]=sl.value; else delete S.cntGrp[sl.dataset.cntg]; await saveMain(); });
 }
 /* ================= 📋 جرد بعد الصرف — تلزق القايمة زي ما هي، والفرق يتسجل صح ================= */
@@ -15049,7 +15056,8 @@ async function _act(a,d){
     { const add={}; Object.entries(P.cause||{}).forEach(([iid,c])=>{ if(c&&SMID[iid]) add[SMID[iid]]={c,by:chgWho(),at:Date.now()}; }); if(Object.keys(add).length){ await varcLoad(); await varcSave(add); } }
     await logOp(g, `${made} منتج اتسجل له إنتاج زيادة · ${cut} تشغيلة اتقللت · ${set} تسوية${pre?` · ${pre} استهلاك قبل البرنامج (${preD})`:''}`);
     toast(`الجرد اتسجل ✓ — ${made} إنتاج زيادة · ${cut} تقليل · ${set} تسوية${pre?` · ${pre} استهلاك قبل البرنامج`:''}`);
-    const back=P.fromCnt; ui.pc={text:'',rows:[],scope:P.scope,date:pcDefaultDate(),when:P.when}; ui.modal=back?cntModal():null; render(); if(back) cntBind(); return; }
+    const back=P.fromCnt; if(back){ cntDraftClear(P.date); if(ui.cnt){ ui.cnt.vals={}; ui.cnt.parts={}; } }
+    ui.pc={text:'',rows:[],scope:P.scope,date:pcDefaultDate(),when:P.when}; ui.modal=back?cntModal():null; render(); if(back) cntBind(); return; }
   if(a==='midnight-fix'){
     const MP=midnightPlan(); if(!MP.length) return toast('مفيش صرف بعد نص الليل');
     if(!confirm(MP.map(x=>`• ${x.moves.length} حركة صرف (${x.branches} فرع) متسجلة يوم ${x.D} وهي من طلبيات يوم ${x.prev} ← هتتنقل ليوم ${x.prev}`).join('\n')+'\n\nالإنتاج التلقائي بتاعها هيتنقل معاها، وفواتير الفروع مش هتتغير. هناخد نسخة احتياطية الأول. تكمل؟')) return;
