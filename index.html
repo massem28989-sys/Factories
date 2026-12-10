@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 11:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 11:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3763,6 +3763,12 @@ function koBranchSlips(orders){ const brandOf=o=>o.brand||((KO.cfg.brands||{})[o
         <td class="n">${x.q>0?`${fmtP(x.q)} ${esc(x.l.unit||'')}${pcsTxt(x.l.itemId,x.q*koLineSize(x.l))?`<div class="by">${pcsTxt(x.l.itemId,x.q*koLineSize(x.l))}</div>`:''}`:'<span style="font-size:13px">✕ ما اتبعتش</span>'}</td><td></td><td></td></tr>`).join('')}</tbody></table>
       <div class="s">${o.lines.length} صنف مطلوب · اتبعت ${nSent}${nSent<o.lines.length?` · <b>${o.lines.length-nSent} ما اتبعتش</b>`:''}</div>
       <div class="sig"><div>المصنع (جهّز)</div><div>السواق (استلم)</div><div>الفرع (استلم)</div></div></div>`; }).join('')); }
+// ➕ إضافة صنف لطلبية جديدة من المصنع (الفرع بيشوفه في طلبيته ومتعلّم «ضافه المصنع»)
+function koAddRow(o){ const brand=o.brand||((KO.cfg.brands||{})[o.branch])||''; const have=new Set(o.lines.map(l=>l.itemId)); const allowed=new Set(KO.cfg.items||[]);
+  const its=S.items.filter(it=>allowed.has(it.id)&&!have.has(it.id)&&koItemForBrand(KO.cfg,it.id,brand)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  if(!its.length) return '';
+  return `<tr style="background:#F6FBF7"><td colspan="2"><select data-koadd-it="${o.id}" style="width:100%;max-width:340px"><option value="">➕ ضيف صنف للطلبية…</option>${its.map(it=>`<option value="${it.id}">${esc(it.name)} (${esc(koUnitOf(KO.cfg,it).unit)})</option>`).join('')}</select></td>
+    <td class="n"></td><td class="n" style="white-space:nowrap"><input type="number" min="0" step="any" data-koadd-q="${o.id}" placeholder="الكمية" style="width:80px;text-align:center"> <button class="btn sm p" data-act="ko-addline" data-id="${o.id}">ضيف</button></td></tr>`; }
 function koManualModal(){ const M=ui.kom||{}; const pins=Object.keys(KO.cfg.pins||{}).sort((a,b)=>a.localeCompare(b,'ar')); const brand=M.branch?((KO.cfg.brands||{})[M.branch]||''):'';
   const allowed=new Set(KO.cfg.items||[]); const q=arNorm((M.q||'').trim()).toLowerCase();
   const its=M.branch?S.items.filter(it=>allowed.has(it.id)&&koItemForBrand(KO.cfg,it.id,brand)).sort((a,b)=>a.name.localeCompare(b.name,'ar')):[];
@@ -3821,11 +3827,12 @@ function viewKOrders(){
     <div class="tblwrap" style="margin-top:8px;max-height:none"><table><thead><tr><th>الصنف</th><th class="n">مطلوب</th>
       ${mode==='new'?'<th class="n">الرصيد عندك</th><th class="n">هيتبعت</th>':'<th class="n">اتبعت</th>'}${mode==='done'?'<th class="n">الفرع استلم</th>':''}</tr></thead><tbody>
       ${o.lines.map((l,ix)=>{ const sz=koLineSize(l), b0=bal(l.itemId), b=b0===null?null:n2(b0/sz); const hasR=S.recipes.some(r=>r.outItemId===l.itemId&&r.outQty>0); const short=b!==null&&b<l.qty&&!hasR; const mk=b!==null&&b<l.qty&&hasR;
-        return `<tr><td>${esc(l.name)} <span class="hint">${esc(l.unit||'')}</span>${sz!==1?`<div class="hint" style="font-size:11px">1 ${esc(l.unit||'')} = ${fmtP(sz)} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')} · المطلوب = ${fmtP(n2(l.qty*sz))} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')}</div>`:''}</td><td class="n">${fmtP(l.qty)}${pcsTxt(l.itemId,l.qty*sz)?`<div class="hint" style="font-size:11px;color:#8A4A0B">${pcsTxt(l.itemId,l.qty*sz)}</div>`:''}</td>
+        return `<tr><td>${esc(l.name)} <span class="hint">${esc(l.unit||'')}</span>${l.addedByFactory?' <span class="chip b" style="font-size:11px">➕ المصنع ضافه</span>':''}${sz!==1?`<div class="hint" style="font-size:11px">1 ${esc(l.unit||'')} = ${fmtP(sz)} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')} · المطلوب = ${fmtP(n2(l.qty*sz))} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')}</div>`:''}</td><td class="n">${fmtP(l.qty)}${pcsTxt(l.itemId,l.qty*sz)?`<div class="hint" style="font-size:11px;color:#8A4A0B">${pcsTxt(l.itemId,l.qty*sz)}</div>`:''}</td>
         ${mode==='new'?`<td class="n" style="${short?'color:var(--red);font-weight:600':''}">${b===null?'—':fmt(b)}${mk?`<div class="hint" style="font-size:11px;color:#1E7B45" title="الصنف ليه وصفة — لما تدوس «جهزت واتبعتت» الناقص بيتسجل إنتاج لوحده وبتتخصم خاماته">🏭 هيتسجل إنتاج ${fmtP(n2(l.qty-Math.max(0,b)))} لوحده</div>`:short?`<div class="hint" style="font-size:11px">مفيش وصفة — سجّل إنتاجه/وارده الأول</div>`:''}</td>
           <td class="n"><input type="number" min="0" step="any" data-kosent="${o.id}:${ix}" value="${short?Math.max(0,n2(b)):l.qty}" style="width:80px;text-align:center"></td>`
           :`<td class="n">${fmtP(l.sent||0)}${pcsTxt(l.itemId,(+l.sent||0)*sz)?`<div class="hint" style="font-size:11px">${pcsTxt(l.itemId,(+l.sent||0)*sz)}</div>`:''}</td>`}
         ${mode==='done'?`<td class="n" style="${Math.abs((l.recv||0)-(l.sent||0))>0.0001?'color:var(--red);font-weight:600':''}">${fmtP(l.recv||0)}</td>`:''}</tr>`; }).join('')}
+      ${mode==='new'?koAddRow(o):''}
     </tbody></table></div>
     ${mode==='new'?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn p" data-act="ko-send" data-id="${o.id}">جهزت واتبعتت ← سجّل منصرف</button>
@@ -4021,6 +4028,14 @@ async function koAct(a,d){
     const o={id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), branch:M.branch, brand, createdAt:new Date().toISOString(), needDate:M.need||koDxb().ymd, note:M.note||'', status:'new', lines, byFactory:((AUTH&&AUTH.user&&AUTH.user.email)||'')||'المصنع'};
     await koSave(o); ui.modal=null; KO.at=0; toast(`📞 اتعملت طلبية لفرع ${M.branch}`); return koLoad(); }
   if(a==='ko-manclose'){ ui.modal=null; return render(); }
+  if(a==='ko-addline'){ const o=KO.list.find(x=>x.id===d.id); if(!o||o.status!=='new') return;
+    const id=(document.querySelector(`[data-koadd-it="${o.id}"]`)||{}).value, q=+((document.querySelector(`[data-koadd-q="${o.id}"]`)||{}).value);
+    if(!id) return toast('اختار الصنف',1); if(!(q>0)) return toast('اكتب الكمية',1);
+    const fresh=(await koList()).find(x=>x.id===o.id); if(fresh&&fresh.status!=='new'){ toast('الطلبية اتغيرت ('+(KO_STATUS[fresh.status]||'')+') — اتحدثت',1); KO.at=0; return koLoad(); }
+    const tgt=fresh||o; if(tgt.lines.some(l=>l.itemId===id)) return toast('الصنف موجود في الطلبية — عدّل كميته في «هيتبعت»',1);
+    const it=item(id); const u=koUnitOf(KO.cfg,it);
+    tgt.lines.push({itemId:id,name:it.name,unit:u.unit,qty:q,size:u.size,baseUnit:u.base,addedByFactory:true});
+    await koSave(tgt); const i=KO.list.findIndex(x=>x.id===tgt.id); if(i>=0) KO.list[i]=tgt; toast(`➕ اتضاف ${it.name}: ${fmtP(q)} ${u.unit} لطلبية ${tgt.branch}`); return render(); }
   if(a==='ko-slips'){ const brandOfOrder=o=>o.brand||((KO.cfg.brands||{})[o.branch])||''; const L=(KO.brand?KO.list.filter(o=>brandOfOrder(o)===KO.brand):KO.list).filter(o=>o.status==='new'&&!koIsStale(o)); if(!L.length) return toast('مفيش طلبيات جديدة',1); return koBranchSlips(L); }
   if(a==='ko-stale-cancel'){ if(!isOwner()) return; const brandOfOrder=o=>o.brand||((KO.cfg.brands||{})[o.branch])||''; const L=(KO.brand?KO.list.filter(o=>brandOfOrder(o)===KO.brand):KO.list).filter(koIsStale); if(!L.length) return;
     if(!confirm(`هيتلغي ${L.length} طلبية فات يوم توصيلها ومتصرفتش:\n${L.map(o=>`• ${o.branch} — مطلوبة ${o.needDate||''}`).join('\n')}\n\nمفيش أي حركة مخزن بتتأثر. تكمل؟`)) return;
