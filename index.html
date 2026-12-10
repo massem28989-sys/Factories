@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 10:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 11:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3853,21 +3853,35 @@ function viewKOrders(){
   </div></div>`:''}
   ${isOwner&&KO.showSetup?koSetupView(branches):''}
   ${KO.err?`<div class="panel"><div class="pad"><div class="warnbar">${esc(KO.err)}</div></div></div>`:''}
-  ${brandSummary}
   ${koTrialNow()?`<div class="panel"><div class="pad"><div class="warnbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">🧪 <b>فترة تجريبية لحد 30/11:</b> «جهزت واتبعتت» بيعلّم الطلبية إنها اتبعتت بس، ومن غير ما يسجل منصرف من المخزن. ومن 1/12 بيبدأ يسجل المنصرف عادي.</span></div></div></div>`:''}
   ${KO.list.some(o=>koIsTrialOrder(o))&&isOwner?`<div class="panel"><div class="pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint" style="flex:1">فيه ${KO.list.filter(o=>koIsTrialOrder(o)).length} طلبية من فترة التجربة (قبل 1/12).</span><button class="btn sm danger" data-act="ko-clear-trial">🧹 امسح طلبيات التجربة</button></div></div>`:''}
+  <div class="panel"><div class="pad" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${brandFilter}<button class="btn sm" data-act="ko-manual" title="طلب طارئ أو فرع نسي يطلب">📞 + طلبية لفرع</button>${fresh.length?`<button class="btn sm p" data-act="ko-pick" style="${bl.length?'':'margin-inline-start:auto'}">🖨️ ورقة التجهيز</button><button class="btn sm" data-act="ko-slips">🖨️ أذونات الفروع (كل فرع صفحة)</button>`:''}<button class="btn sm g" data-act="ko-sum" title="كل صنف × كل فرع + الإجمالي">🖨️ شيت الإجمالي</button><button class="btn sm" data-act="ko-refresh" style="${bl.length||fresh.length?'':'margin-inline-start:auto'}">تحديث</button></div></div>
+  ${koOrdersBoard({fresh,stale,sent,done,openDiff,orderCard,brandOfOrder})}
   ${(()=>{ const W=koLastWindowDate(); const pinned=Object.keys(KO.cfg.pins||{}).filter(b=>!koIsTestBranch(b)).filter(b=>!KO.brand||((KO.cfg.brands||{})[b]||'')===KO.brand);
      const did=new Set(KO.list.filter(o=>o.status!=='cancelled'&&koInWindow(o,W)).map(o=>o.branch)); const miss=pinned.filter(b=>!did.has(b)).sort((a,b)=>a.localeCompare(b,'ar'));
      return pinned.length?`<div class="panel"><h2>طلبيات ليلة ${W.slice(8,10)}/${W.slice(5,7)} <em>${did.size} من ${pinned.length} فرع</em></h2><div class="pad">${miss.length?`<div class="hint" style="margin-bottom:6px">ما طلبوش (من 10 لـ 12 بالليل):</div><div style="display:flex;flex-wrap:wrap;gap:6px">${miss.map(b=>`<span class="chip r">${esc(b)}</span>`).join('')}</div>`:'<span class="chip g">✓ كل الفروع طلبت</span>'}</div></div>`:''; })()}
-  <div class="panel"><h2>طلبيات جديدة <em>${fresh.length}</em>${brandFilter}<button class="btn sm" data-act="ko-manual" title="طلب طارئ أو فرع نسي يطلب">📞 + طلبية لفرع</button>${fresh.length?`<button class="btn sm p" data-act="ko-pick" style="${bl.length?'':'margin-inline-start:auto'}">🖨️ ورقة التجهيز</button><button class="btn sm" data-act="ko-slips">🖨️ أذونات الفروع (كل فرع صفحة)</button>`:''}<button class="btn sm g" data-act="ko-sum" title="كل صنف × كل فرع + الإجمالي">🖨️ شيت الإجمالي</button><button class="btn sm" data-act="ko-refresh" style="${bl.length||fresh.length?'':'margin-inline-start:auto'}">تحديث</button></h2>
-    ${fresh.length?fresh.slice().reverse().map(o=>orderCard(o,'new')).join(''):'<div class="empty">مفيش طلبيات جديدة</div>'}</div>
-  ${stale.length?`<details class="panel" style="padding:0"><summary style="cursor:pointer;padding:14px 18px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap">⏳ طلبيات فات يوم توصيلها ومتصرفتش <span class="chip a">${stale.length}</span><span class="hint" style="font-weight:400">— لو اتبعتت فعلًا افتحها ودوس «جهزت واتبعتت»، ولو لأ الغيها</span>${isOwner?`<button class="btn sm danger" data-act="ko-stale-cancel" style="margin-inline-start:auto">إلغاء الكل</button>`:''}</summary>
-    ${stale.map(o=>orderCard(o,'new')).join('')}</details>`:''}
-  <div class="panel"><h2>اتبعتت ومستنية تأكيد الفرع <em>${sent.length}</em>${sent.filter(o=>koLateDays(o)>=1).length?`<span class="chip r" style="margin-inline-start:8px">⏰ ${sent.filter(o=>koLateDays(o)>=1).length} متأخرة</span>`:''}</h2>
-    ${sent.length?sent.map(o=>orderCard(o,'sent')).join(''):'<div class="empty">مفيش</div>'}</div>
-  <div class="panel"><h2>اتسلمت <em>آخر ${done.length}</em>${openDiff.length?`<span class="chip r" style="margin-inline-start:8px">⚖️ ${openDiff.length} فرق مستني اعتماد</span>`:''}</h2>
-    ${done.length?done.map(o=>orderCard(o,'done')).join(''):'<div class="empty">مفيش</div>'}</div>`;
+  ${brandSummary}`;
 }
+// 🗂️ لوحة الطلبيات: تبويبات (جديدة/اتبعتت/اتسلمت/فات يومها) + قايمة الفروع على الجنب + طلبية واحدة مفتوحة — بدل صفحة طويلة جدًا
+function koOrdersBoard(X){ const {fresh,stale,sent,done,openDiff,orderCard,brandOfOrder}=X;
+  const secs=[['new','🆕 جديدة',fresh.slice().reverse(),'new'],['stale','⏳ فات يومها',stale,'new'],['sent','🚚 اتبعتت — مستنية الفرع',sent,'sent'],['done','✅ اتسلمت',done,'done']].filter(x=>x[0]!=='stale'||x[2].length);
+  if(!secs.some(x=>x[0]===KO.sec)) KO.sec='new';
+  const sec=secs.find(x=>x[0]===KO.sec); const L=sec[2]; let cur=L.find(o=>o.id===KO.sel); if(!cur){ cur=L[0]; KO.sel=cur?cur.id:null; }
+  const ix=cur?L.indexOf(cur):-1;
+  const tab=x=>`<button class="btn ${x[0]===KO.sec?'p':''}" data-act="ko-sec" data-v="${x[0]}" style="font-size:15px">${x[1]} <b style="margin-inline-start:4px">${x[2].length}</b>${x[0]==='done'&&openDiff.length?` <span class="chip r" style="margin-inline-start:4px">⚖️ ${openDiff.length}</span>`:''}</button>`;
+  const item=o=>{ const B=koBrand(brandOfOrder(o)); const n=o.lines.length; const late=KO.sec==='sent'&&koLateDays(o)>=1; const dif=KO.sec==='done'&&koDiffOpen(o);
+    return `<button data-act="ko-sel" data-v="${o.id}" style="display:flex;gap:8px;align-items:center;width:100%;text-align:right;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:${o.id===KO.sel?'var(--brand-bg,#FFF1DE)':'transparent'};cursor:pointer;font:inherit;${o.id===KO.sel?'box-shadow:inset -4px 0 0 var(--brand,#D97B17)':''}">
+      ${B?`<img src="${B.logo()}" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:contain;flex:none">`:''}
+      <span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.branch)}</b><span class="hint" style="font-size:11.5px">${n} صنف · ${esc(koTime(o.sentAt&&KO.sec!=='new'?o.sentAt:o.createdAt))}</span></span>
+      ${o.byFactory?'<span title="اتعملت من المصنع">📞</span>':''}${late?'<span class="chip r">⏰</span>':''}${dif?'<span class="chip r">⚖️</span>':''}${o.editedAt&&KO.sec==='new'?'<span class="chip a" title="الفرع عدّلها">✏️</span>':''}</button>`; };
+  return `<div class="panel"><div class="pad" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)">${secs.map(tab).join('')}</div>
+    ${L.length?`<div class="ko-board" style="display:grid;grid-template-columns:minmax(220px,280px) 1fr;min-height:420px">
+      <div style="border-inline-end:1px solid var(--line);max-height:72vh;overflow:auto">${L.map(item).join('')}</div>
+      <div style="min-width:0">${cur?`<div class="pad" style="display:flex;gap:8px;align-items:center;padding-bottom:0"><span class="hint">طلبية ${ix+1} من ${L.length}</span><span style="margin-inline-start:auto;display:flex;gap:6px">
+          <button class="btn sm" data-act="ko-sel" data-v="${ix>0?L[ix-1].id:''}" ${ix>0?'':'disabled'}>→ السابقة</button><button class="btn sm" data-act="ko-sel" data-v="${ix<L.length-1?L[ix+1].id:''}" ${ix<L.length-1?'':'disabled'}>التالية ←</button></span></div>
+        ${orderCard(cur,sec[3]).replace('class="pad" style="border-top:1px solid var(--line)"','class="pad"')}`:''}</div></div>`
+      :`<div class="empty">مفيش طلبيات هنا</div>`}</div>
+    <style>@media (max-width:760px){.ko-board{grid-template-columns:1fr!important}.ko-board>div:first-child{max-height:220px!important;border-inline-end:0!important;border-bottom:1px solid var(--line)}}</style>`; }
 function koSetupView(branches){
   if(!KO.sel){ KO.sel=new Set(KO.cfg.items); KO.dbase=_koSnap({items:KO.cfg.items, units:KO.cfg.units||{}, itemBrands:KO.cfg.itemBrands||{}}); }
   if(!KO.udraft) KO.udraft=JSON.parse(JSON.stringify(KO.cfg.units||{}));
@@ -3915,6 +3929,8 @@ async function koAct(a,d){
   if(a==='ko-copy'){ try{ await navigator.clipboard.writeText(koLink()); toast('الرابط اتنسخ — ابعته لكل الفروع'); }catch(e){ prompt('انسخ الرابط:',koLink()); } return; }
   if(a==='ko-cat'){ KO.cat=d.v; return render(); }
   if(a==='ko-brand'){ KO.brand=d.v; return render(); }
+  if(a==='ko-sec'){ KO.sec=d.v; KO.sel=null; render(); return; }
+  if(a==='ko-sel'){ if(!d.v) return; KO.sel=d.v; render(); const el=document.querySelector('.ko-board'); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); return; }
   if(a==='ko-sel-shown'){ const q=KO.q.trim().toLowerCase(); S.items.filter(i=>(KO.cat==='الكل'||i.cat===KO.cat)&&(!q||i.name.toLowerCase().includes(q))).forEach(i=>d.v==='1'?KO.sel.add(i.id):KO.sel.delete(i.id)); return render(); }
   if(a==='ko-items-save'){
     const units={}; for(const [id,u] of Object.entries(KO.udraft||{})){ const un=String(u.unit||'').trim(), sz=+u.size||0; if(!un && !(sz>0 && sz!==1)) continue;
