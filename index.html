@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 22:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 23:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3430,7 +3430,13 @@ function pcsPer(it){ if(!it) return 0; const v=S.unitConv&&S.unitConv[it.id]&&+S
 function pcsTxt(itemId,qtyCardUnits){ const n=pcsPer(item(itemId)); if(!n||!(qtyCardUnits>0)) return ''; return `<bdi dir="rtl">${fmtP(n2(qtyCardUnits*n))} حبة</bdi>`; }
 async function koSaveCfg(cfg){
   let out=cfg;
-  if(KO_BASE){ const fresh=await koGetCfgRaw(); out=_koMerge(fresh, KO_BASE, cfg); }
+  const fresh=await koGetCfgRaw(); if(KO_BASE){ out=_koMerge(fresh, KO_BASE, cfg); }
+  // 🛡️ أي حفظ بيقلّل الأصناف للنص أو أقل → يتوقف ويسأل
+  const nb=(fresh.items||[]).length, na=(out.items||[]).filter(id=>item(id)).length;
+  if(nb>=10 && na<nb*0.5 && !confirm(`⚠️ الحفظ ده هيقلّل أصناف الفروع من ${nb} لـ ${na} صنف.\nمتأكد؟ (لو مش قاصد دوس Cancel)`)) throw new Error('اتلغى الحفظ');
+  // 🗂️ نسخة من الإعدادات قبل كل حفظ (آخر 40) — عشان نقدر نرجع لأي يوم
+  try{ if(nb){ const hr=await sb('stock_settings?'+fEq()+'&k=eq.'+KO_CFG_KEY+'_hist&select=v',{prefer:'return=representation'}); const H=((hr&&hr[0]&&hr[0].v)||[]).slice(-39);
+    H.push({at:new Date().toISOString(),by:(typeof ROLE!=='undefined'?ROLE:''),cfg:fresh}); await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:KO_CFG_KEY+'_hist',v:H}]}); } }catch(e){ console.warn('ko hist',e); }
   await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:KO_CFG_KEY,v:out}]});
   KO_BASE=_koSnap(out);
   if(cfg && cfg!==out){ ['items','pins','brands','units','itemBrands'].forEach(k=>cfg[k]=_koSnap(out[k])); }
@@ -3926,7 +3932,7 @@ function koSetupView(branches){
         <td style="white-space:nowrap;text-align:end"><button class="btn sm ${KO.cfg.pins[b]?'':'p'}" data-act="ko-pin" data-b="${esc(b)}">${KO.cfg.pins[b]?'غيّر الباسورد':'اعمل باسورد'}</button>
         ${KO.cfg.pins[b]?`<button class="btn sm danger" data-act="ko-unpin" data-b="${esc(b)}">اقفل دخوله</button>`:''}</td></tr>`).join(''):'<tr><td class="empty">ضيف الفروع الأول من «+ فرع جديد»</td></tr>'}
     </tbody></table></div></div>
-  <div class="panel"><h2>الأصناف اللي بتظهر للفروع <em>${KO.sel.size} صنف</em><button class="btn sm p" data-act="ko-items-save" style="margin-inline-start:auto">حفظ الأصناف</button></h2>
+  <div class="panel"><h2>الأصناف اللي بتظهر للفروع <em>${KO.sel.size} صنف</em><button class="btn sm" data-act="ko-hist" style="margin-inline-start:auto">🗂️ نسخ قديمة</button><button class="btn sm p" data-act="ko-items-save">حفظ الأصناف</button></h2>
     <div class="pad" style="padding-bottom:0"><div class="bar"><input type="text" class="grow" id="ko-q" placeholder="دور على صنف…" value="${esc(KO.q)}">
       <button class="btn sm" data-act="ko-sel-shown" data-v="1">حدد المعروض</button><button class="btn sm" data-act="ko-sel-shown" data-v="0">شيل المعروض</button></div>
       ${BL.length?`<div class="bar" style="margin-top:8px;flex-wrap:wrap;gap:6px"><span class="hint">اعرض:</span>
@@ -3949,6 +3955,12 @@ function koSetupView(branches){
 function cats_ko(){ return ['الكل',...new Set(S.items.map(i=>i.cat).filter(Boolean))]; }
 async function koAct(a,d){
   if(a==='ko-refresh'){ KO.at=0; await koLoad(); return toast('اتحدثت'); }
+  if(a==='ko-hist'){ const hr=await sb('stock_settings?'+fEq()+'&k=eq.'+KO_CFG_KEY+'_hist&select=v',{prefer:'return=representation'}); const H=(hr&&hr[0]&&hr[0].v)||[];
+    if(!H.length) return alert('لسه مفيش نسخ قديمة متسجلة — النسخ بتتحفظ تلقائي من النهارده مع كل حفظ.');
+    const lst=H.map((h,i)=>`${i+1}) ${new Date(h.at).toLocaleString('ar-EG',{timeZone:'Asia/Dubai',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})} — ${(h.cfg.items||[]).length} صنف · ${Object.keys(h.cfg.pins||{}).length} فرع`).reverse().join('\n');
+    const n=+prompt('النسخ المحفوظة (الأحدث فوق):\n'+lst+'\n\nاكتب رقم النسخة اللي عايز ترجعلها:'); if(!(n>=1&&n<=H.length)) return;
+    const h=H[n-1]; if(!confirm(`ترجع لنسخة ${new Date(h.at).toLocaleString('ar-EG',{timeZone:'Asia/Dubai'})} (${(h.cfg.items||[]).length} صنف)؟`)) return;
+    KO_BASE=null; await koSaveCfg(JSON.parse(JSON.stringify(h.cfg))); KO.cfg=await koGetCfg(); KO.sel=null; KO.udraft=null; KO.bdraft=null; KO.dbase=null; toast('🗂️ رجعت الإعدادات ✓'); return render(); }
   if(a==='ko-setup'){ KO.showSetup=!KO.showSetup; KO.sel=null; KO.udraft=null; KO.bdraft=null; KO.dbase=null; KO.bview='';
     if(KO.showSetup){ try{ KO.cfg=await koGetCfg(); }catch(e){} } return render(); }
   if(a==='ko-bview'){ KO.bview=d.v; return render(); }
