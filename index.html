@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 10:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 10:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3766,7 +3766,7 @@ function koBranchSlips(orders){ const brandOf=o=>o.brand||((KO.cfg.brands||{})[o
 function koManualModal(){ const M=ui.kom||{}; const pins=Object.keys(KO.cfg.pins||{}).sort((a,b)=>a.localeCompare(b,'ar')); const brand=M.branch?((KO.cfg.brands||{})[M.branch]||''):'';
   const allowed=new Set(KO.cfg.items||[]); const q=arNorm((M.q||'').trim()).toLowerCase();
   const its=M.branch?S.items.filter(it=>allowed.has(it.id)&&koItemForBrand(KO.cfg,it.id,brand)).sort((a,b)=>a.name.localeCompare(b.name,'ar')):[];
-  const chosen=its.filter(it=>+M.qty[it.id]>0); const shown=its.filter(it=>!q||arNorm(it.name).toLowerCase().includes(q));
+  const chosen=its.filter(it=>+M.qty[it.id]>0); const shown=its;
   return `<div class="modal"><div class="box" style="max-width:720px;display:flex;flex-direction:column;overflow:hidden"><h3>📞 طلبية لفرع (من المصنع)</h3>
     <div style="padding:10px 16px;border-bottom:1px solid var(--line);background:#FAF7F2;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
       <div><label class="f">الفرع</label><select id="kom-br"><option value="">— اختار —</option>${pins.map(b=>`<option ${b===M.branch?'selected':''}>${esc(b)}</option>`).join('')}</select></div>
@@ -3775,7 +3775,7 @@ function koManualModal(){ const M=ui.kom||{}; const pins=Object.keys(KO.cfg.pins
     <div class="pad" style="flex:1 1 auto;min-height:160px;overflow:auto">
       ${M.branch?`<div class="hint" style="margin-bottom:6px">لطلب طارئ أو فرع نسي يطلب — الطلبية بتتسجل باسم الفرع وبتمشي زي أي طلبية (إذن، صرف، تأكيد من الفرع). ${chosen.length?`<b>${chosen.length} صنف</b>`:''}</div>
         <input type="text" id="kom-q" placeholder="دوّر على صنف…" value="${esc(M.q||'')}" style="width:100%;margin-bottom:8px" autocomplete="off">
-        <table><tbody>${shown.map(it=>{ const u=koUnitOf(KO.cfg,it); return `<tr${+M.qty[it.id]>0?' style="background:#FFF7E6"':''}><td>${esc(it.name)}</td><td class="n" style="white-space:nowrap"><input type="number" min="0" step="any" data-komq="${it.id}" value="${M.qty[it.id]||''}" style="width:80px;text-align:center"> <span class="hint">${esc(u.unit)}</span></td></tr>`; }).join('')||'<tr><td class="empty">مفيش أصناف</td></tr>'}</tbody></table>`
+        <table><tbody>${shown.map(it=>{ const u=koUnitOf(KO.cfg,it); const hid=q&&!arNorm(it.name).toLowerCase().includes(q); return `<tr data-komrow="${esc(arNorm(it.name).toLowerCase())}" style="${+M.qty[it.id]>0?'background:#FFF7E6;':''}${hid?'display:none':''}"><td>${esc(it.name)}</td><td class="n" style="white-space:nowrap"><input type="number" min="0" step="any" data-komq="${it.id}" value="${M.qty[it.id]||''}" style="width:80px;text-align:center"> <span class="hint">${esc(u.unit)}</span></td></tr>`; }).join('')||'<tr><td class="empty">مفيش أصناف</td></tr>'}</tbody></table>`
       :'<div class="empty">اختار الفرع الأول</div>'}
     </div>
     <div class="foot"><button class="btn p" data-act="ko-mansave">حفظ الطلبية</button><button class="btn" data-act="ko-manclose">إلغاء</button></div></div></div>`; }
@@ -3783,7 +3783,7 @@ function koManualBind(){ const M=ui.kom; const re=()=>{ ui.modal=koManualModal()
   const br=$('#kom-br'); if(br) br.onchange=()=>{ M.branch=br.value; M.qty={}; re(); };
   const nd=$('#kom-need'); if(nd) nd.onchange=()=>{ M.need=nd.value; };
   const nt=$('#kom-note'); if(nt) nt.oninput=()=>{ M.note=nt.value; };
-  const q=$('#kom-q'); if(q) q.oninput=()=>{ M.q=q.value; const p=q.selectionStart; re(); const n=$('#kom-q'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} } };
+  const q=$('#kom-q'); if(q) q.oninput=()=>{ M.q=q.value; const k=arNorm(q.value.trim()).toLowerCase(); document.querySelectorAll('[data-komrow]').forEach(tr=>{ tr.style.display=!k||tr.dataset.komrow.includes(k)?'':'none'; }); };
   document.querySelectorAll('[data-komq]').forEach(i=>i.oninput=()=>{ M.qty[i.dataset.komq]=i.value===''?'':+i.value; }); }
 function viewKOrders(){
   if(!DB.on) return `<div class="panel"><div class="pad"><div class="warnbar">طلبيات الفروع محتاجة اتصال بالقاعدة.</div></div></div>`;
@@ -5094,7 +5094,12 @@ function restoreMoveDraft(d, skip){
   if(d.__focus){ const f=document.getElementById(d.__focus); if(f) f.focus(); }
 }
 function render(){ if(QS.has('branch')){ const ae=document.activeElement; if(BP.cfg && !(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) bpRender(); return; } // صفحة طلبيات الفروع: أي تحديث في الخلفية ما يرسمش شاشة المصنع فوقها
-  if(CALC_IDX) return _render(); CALC_IDX=calcIndex(); try{ return _render(); } finally{ CALC_IDX=null; } }
+  // 📞 طلبية لفرع: أي تحديث في الخلفية كان بيرجّع الشاشة من نسخة قديمة ويفك الخانات — فبنبنيها من جديد من البيانات ونربطها تاني
+  const komOpen = ui.kom && typeof ui.modal==='string' && ui.modal.indexOf('📞 طلبية لفرع')>=0;
+  if(komOpen){ const ae=document.activeElement; ui._komFocus = ae && ae.dataset && ae.dataset.komq ? {q:ae.dataset.komq, s:ae.selectionStart} : (ae && ae.id==='kom-q' ? {id:'kom-q', s:ae.selectionStart} : null); ui.modal=koManualModal(); }
+  let out; if(CALC_IDX) out=_render(); else { CALC_IDX=calcIndex(); try{ out=_render(); } finally{ CALC_IDX=null; } }
+  if(komOpen){ koManualBind(); const f=ui._komFocus; if(f){ const el=f.q?document.querySelector(`[data-komq="${f.q}"]`):document.getElementById(f.id); if(el){ el.focus(); try{ if(f.s!=null) el.setSelectionRange(f.s,f.s); }catch(e){} } } }
+  return out; }
 function _render(){
   if(CHEF) return renderChef();
   const tt=totals();
