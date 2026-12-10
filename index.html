@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 12:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 12:25'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -4088,6 +4088,13 @@ async function koAct(a,d){
     const o=KO.list.find(x=>x.id===d.id); if(!o||o.status!=='new') return;
     const fresh=(await koList()).find(x=>x.id===o.id); if(fresh&&fresh.status!=='new'){ toast('الطلبية اتغيرت ('+(KO_STATUS[fresh.status]||'')+') — اتحدثت',1); KO.at=0; return koLoad(); }
     o.lines.forEach((l,ix)=>{ const inp=document.querySelector(`[data-kosent="${o.id}:${ix}"]`); l.sent=inp&&inp.value!==''?Math.max(0,+inp.value):l.qty; });
+    // 🛡️ لو محاولة صرف قبل كده هنجت: المنصرف اتسجل بس الطلبية فضلت «جديدة» — نربطه بدل ما يتسجل مرتين
+    if(!(today()<KO_LIVE_FROM || koIsTestBranch(o.branch))){ const linked=new Set(KO.list.flatMap(x=>x.moveIds||[]));
+      const dup=S.moves.filter(m=>m.dir==='out'&&m.reason==='صرف للفروع'&&!linked.has(m.id)&&(m.koOrder===o.id||(!m.koOrder&&m.party===o.branch&&m.date===today()&&o.lines.some(l=>l.itemId===m.itemId))));
+      if(dup.length && confirm(`⚠️ فيه منصرف متسجل النهارده لفرع ${o.branch} ومش مربوط بأي طلبية — غالبًا من محاولة قبل كده هنجت:\n${dup.map(m=>`• ${(item(m.itemId)||{}).name||m.itemId}: ${fmt(m.qty)}`).join('\n')}\n\nOK = اربطه بالطلبية دي وعلّمها «اتبعتت» (من غير ما يتسجل تاني)\nCancel = كمّل صرف عادي`)){
+        o.moveIds=dup.map(m=>m.id); o.lines.forEach(l=>{ const q=dup.filter(m=>m.itemId===l.itemId).reduce((a,m)=>a+(+m.qty||0),0); l.sent=n2(q/koLineSize(l)); });
+        dup.forEach(m=>m.koOrder=o.id); await saveTx(); o.status='sent'; o.sentAt=new Date().toISOString(); o.period=S.period; await koSave(o);
+        toast(`اتربط ${dup.length} صنف بطلبية ${o.branch} واتعلّمت «اتبعتت» ✓ — راجع الكميات ولو ناقص حاجة عدّلها من «✏️ عدّل اللي اتبعت»`); return render(); } }
     const toSend=o.lines.filter(l=>l.sent>0);
     if(!toSend.length) return toast('كل الكميات صفر — لو مش هتبعت حاجة الغي الطلبية',1);
     if(today()<KO_LIVE_FROM || koIsTestBranch(o.branch)){ // 🧪 فترة التجربة أو فرع تجربة: من غير منصرف
@@ -4099,7 +4106,7 @@ async function koAct(a,d){
       const errs=[]; o.moveIds=[];
       for(const l of o.lines){ if(!(l.sent>0)) continue;
         const res=dispenseOut(l.itemId, n2(l.sent*koLineSize(l)), today(), o.branch, 'صرف للفروع');
-        if(res.error){ errs.push(`${l.name}: ${res.error}`); l.sent=0; } else if(res.move) o.moveIds.push(res.move.id); }
+        if(res.error){ errs.push(`${l.name}: ${res.error}`); l.sent=0; } else if(res.move){ res.move.koOrder=o.id; o.moveIds.push(res.move.id); } }
       if(!o.moveIds.length){ alert('ما اتسجلش ولا صنف:\n'+errs.join('\n')); return render(); }
       await saveTx();
       o.status='sent'; o.sentAt=new Date().toISOString(); o.period=S.period; await koSave(o);
