@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 10:35'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 10:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3820,9 +3820,9 @@ function viewKOrders(){
     ${o.note?`<div class="warnbar" style="margin-top:6px">ملاحظة الفرع: ${esc(o.note)}</div>`:''}
     <div class="tblwrap" style="margin-top:8px;max-height:none"><table><thead><tr><th>الصنف</th><th class="n">مطلوب</th>
       ${mode==='new'?'<th class="n">الرصيد عندك</th><th class="n">هيتبعت</th>':'<th class="n">اتبعت</th>'}${mode==='done'?'<th class="n">الفرع استلم</th>':''}</tr></thead><tbody>
-      ${o.lines.map((l,ix)=>{ const sz=koLineSize(l), b0=bal(l.itemId), b=b0===null?null:n2(b0/sz); const short=b!==null&&b<l.qty;
+      ${o.lines.map((l,ix)=>{ const sz=koLineSize(l), b0=bal(l.itemId), b=b0===null?null:n2(b0/sz); const hasR=S.recipes.some(r=>r.outItemId===l.itemId&&r.outQty>0); const short=b!==null&&b<l.qty&&!hasR; const mk=b!==null&&b<l.qty&&hasR;
         return `<tr><td>${esc(l.name)} <span class="hint">${esc(l.unit||'')}</span>${sz!==1?`<div class="hint" style="font-size:11px">1 ${esc(l.unit||'')} = ${fmtP(sz)} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')} · المطلوب = ${fmtP(n2(l.qty*sz))} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')}</div>`:''}</td><td class="n">${fmtP(l.qty)}${pcsTxt(l.itemId,l.qty*sz)?`<div class="hint" style="font-size:11px;color:#8A4A0B">${pcsTxt(l.itemId,l.qty*sz)}</div>`:''}</td>
-        ${mode==='new'?`<td class="n" style="${short?'color:var(--red);font-weight:600':''}">${b===null?'—':fmt(b)}</td>
+        ${mode==='new'?`<td class="n" style="${short?'color:var(--red);font-weight:600':''}">${b===null?'—':fmt(b)}${mk?`<div class="hint" style="font-size:11px;color:#1E7B45" title="الصنف ليه وصفة — لما تدوس «جهزت واتبعتت» الناقص بيتسجل إنتاج لوحده وبتتخصم خاماته">🏭 هيتسجل إنتاج ${fmtP(n2(l.qty-Math.max(0,b)))} لوحده</div>`:short?`<div class="hint" style="font-size:11px">مفيش وصفة — سجّل إنتاجه/وارده الأول</div>`:''}</td>
           <td class="n"><input type="number" min="0" step="any" data-kosent="${o.id}:${ix}" value="${short?Math.max(0,n2(b)):l.qty}" style="width:80px;text-align:center"></td>`
           :`<td class="n">${fmtP(l.sent||0)}${pcsTxt(l.itemId,(+l.sent||0)*sz)?`<div class="hint" style="font-size:11px">${pcsTxt(l.itemId,(+l.sent||0)*sz)}</div>`:''}</td>`}
         ${mode==='done'?`<td class="n" style="${Math.abs((l.recv||0)-(l.sent||0))>0.0001?'color:var(--red);font-weight:600':''}">${fmtP(l.recv||0)}</td>`:''}</tr>`; }).join('')}
