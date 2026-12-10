@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 23:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '11-12 · 02:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3779,6 +3779,8 @@ function koBranchSlips(orders){ const brandOf=o=>o.brand||((KO.cfg.brands||{})[o
       <div class="s">${o.lines.length} صنف مطلوب · اتبعت ${nSent}${nSent<o.lines.length?` · <b>${o.lines.length-nSent} ما اتبعتش</b>`:''}</div>
       <div class="sig"><div>المصنع (جهّز)</div><div>السواق (استلم)</div><div>الفرع (استلم)</div></div></div>`; }).join('')); }
 // ➕ إضافة صنف لطلبية جديدة من المصنع (الفرع بيشوفه في طلبيته ومتعلّم «ضافه المصنع»)
+function koAllBranches(){ const since=new Date(Date.now()-21*864e5).toISOString(); return [...new Set([...Object.keys(KO.cfg.pins||{}), ...KO.list.filter(o=>String(o.createdAt||'')>=since).map(o=>o.branch)])].filter(Boolean).sort((a,b)=>a.localeCompare(b,'ar')); }
+function koBrOf(b){ const c=(KO.cfg.brands||{})[b]; if(c) return c; const o=KO.list.find(x=>x.branch===b&&x.brand); return o?o.brand:''; }
 function koItemsBroken(){ const its=KO.cfg.items||[]; const ok=its.filter(id=>item(id)).length; if(!KO.list.length) return false;
   if(ok===0 || its.length-ok>3) return true;
   // اتطلب قبل كده أصناف كتير ومش موجودة في القايمة دلوقتي → القايمة اتمسحت
@@ -3890,9 +3892,11 @@ function viewKOrders(){
   <div class="panel"><div class="pad" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${brandFilter}<button class="btn sm" data-act="ko-manual" title="طلب طارئ أو فرع نسي يطلب">📞 + طلبية لفرع</button>${fresh.length?`<button class="btn sm p" data-act="ko-pick" style="${bl.length?'':'margin-inline-start:auto'}">🖨️ ورقة التجهيز</button><button class="btn sm" data-act="ko-slips">🖨️ أذونات الفروع (كل فرع صفحة)</button>`:''}<button class="btn sm g" data-act="ko-sum" title="كل صنف × كل فرع + الإجمالي">🖨️ شيت الإجمالي</button><button class="btn sm" data-act="ko-refresh" style="${bl.length||fresh.length?'':'margin-inline-start:auto'}">تحديث</button></div></div>
   ${koItemsBroken()?`<div class="warnbar" style="margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>⚠️ <b>قايمة الأصناف اللي بتظهر للفروع باظت</b> (${KO.cfg.items.filter(id=>item(id)).length} صنف سليم بس) — الفروع مش هتلاقي أصناف تطلبها، وزرار «➕ ضيف صنف» مش هيظهر.</span>${isOwner?'<button class="btn p" data-act="ko-items-repair">🔧 رجّع الأصناف</button>':'<span>كلّم صاحب الشغل يرجّعها.</span>'}</div>`:''}
   ${koOrdersBoard({fresh,stale,sent,done,openDiff,orderCard,brandOfOrder})}
-  ${(()=>{ const W=koLastWindowDate(); const pinned=Object.keys(KO.cfg.pins||{}).filter(b=>!koIsTestBranch(b)).filter(b=>!KO.brand||((KO.cfg.brands||{})[b]||'')===KO.brand);
+  ${(()=>{ const W=koLastWindowDate(); const all=koAllBranches(); const pinned=all.filter(b=>!koIsTestBranch(b)).filter(b=>!KO.brand||koBrOf(b)===KO.brand);
      const did=new Set(KO.list.filter(o=>o.status!=='cancelled'&&koInWindow(o,W)).map(o=>o.branch)); const miss=pinned.filter(b=>!did.has(b)).sort((a,b)=>a.localeCompare(b,'ar'));
-     return pinned.length?`<div class="panel"><h2>طلبيات ليلة ${W.slice(8,10)}/${W.slice(5,7)} <em>${did.size} من ${pinned.length} فرع</em></h2><div class="pad">${miss.length?`<div class="hint" style="margin-bottom:6px">ما طلبوش (من 10 لـ 12 بالليل):</div><div style="display:flex;flex-wrap:wrap;gap:6px">${miss.map(b=>`<span class="chip r">${esc(b)}</span>`).join('')}</div>`:'<span class="chip g">✓ كل الفروع طلبت</span>'}</div></div>`:''; })()}
+     return pinned.length?`<div class="panel"><h2>طلبيات ليلة ${W.slice(8,10)}/${W.slice(5,7)} <em>${did.size} من ${pinned.length} فرع</em></h2><div class="pad">${miss.length?`<div class="hint" style="margin-bottom:6px">ما طلبوش (من 10 لـ 12 بالليل):</div><div style="display:flex;flex-wrap:wrap;gap:6px">${miss.map(b=>`<span class="chip r" style="cursor:pointer" data-act="ko-brhist" data-b="${esc(b)}">${esc(b)}${(KO.cfg.pins||{})[b]?'':' 🔑✕'}</span>`).join('')}</div>`:'<span class="chip g">✓ كل الفروع طلبت</span>'}
+       <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="hint">🔎 سجل فرع:</span><select onchange="if(this.value){act('ko-brhist',{b:this.value});this.value='';}"><option value="">اختار فرع…</option>${all.map(b=>`<option value="${esc(b)}">${esc(b)}${(KO.cfg.pins||{})[b]?'':' (من غير باسورد)'}</option>`).join('')}</select>
+       ${all.some(b=>!(KO.cfg.pins||{})[b]&&!koIsTestBranch(b))?`<span class="chip r">🔑✕ = فرع ليه طلبيات بس ملوش باسورد — مش هيقدر يدخل يطلب أو يأكد</span>`:''}</div></div></div>`:''; })()}
   ${brandSummary}`;
 }
 // 🗂️ لوحة الطلبيات: تبويبات (جديدة/اتبعتت/اتسلمت/فات يومها) + قايمة الفروع على الجنب + طلبية واحدة مفتوحة — بدل صفحة طويلة جدًا
@@ -3972,6 +3976,13 @@ async function koAct(a,d){
   if(a==='ko-items-repair'){ if(!isOwner()) return; const ids=koItemsGuess();
     if(!confirm(`هرجّع ${ids.length} صنف لقايمة الفروع — من كل الأصناف اللي اتطلبت قبل كده + اللي ليها وحدة أو براند متحددين.\nبعدها افتح «الفروع والأصناف» وراجع لو فيه صنف ناقص أو زيادة. تأكيد؟`)) return;
     KO.cfg.items=ids; await koSaveCfg(KO.cfg); toast(`🔧 رجعت ${KO.cfg.items.length} صنف لقايمة الفروع ✓`); return render(); }
+  if(a==='ko-brhist'){ const b=d.b; const L=KO.list.filter(o=>o.branch===b);
+    const st={new:'🆕 جديدة — مستنية تتجهز',sent:'🚚 اتبعتت — الفرع لسه ما أكدش',received:'✅ الفرع أكّد الاستلام',cancelled:'✕ اتلغت'};
+    ui.modal=`<div class="modal" data-close="1"><div class="box" style="max-width:620px"><h3>🔎 ${esc(b)}</h3><div class="pad">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${(KO.cfg.pins||{})[b]?'<span class="chip g">🔑 ليه باسورد</span>':'<span class="chip r">🔑✕ ملوش باسورد — مش هيقدر يدخل. اعمله باسورد من «الفروع والأصناف»</span>'}${koBrOf(b)?koBrandChip(koBrand(koBrOf(b))):'<span class="chip r">من غير براند</span>'}</div>
+      ${L.length?`<div class="tblwrap"><table><thead><tr><th>اتطلبت</th><th>مطلوبة</th><th class="n">أصناف</th><th>الحالة</th></tr></thead><tbody>${L.map(o=>`<tr style="cursor:pointer" data-act="ko-goto" data-id="${o.id}"><td>${koTime(o.createdAt)}${o.byFactory?' <span class="hint">📞 المصنع</span>':''}</td><td>${esc(o.needDate||'—')}</td><td class="n">${o.lines.length}</td><td>${st[o.status]||o.status}${o.status==='received'&&o.receivedAt?`<div class="hint">${koTime(o.receivedAt)}</div>`:''}${o.status==='sent'&&o.sentAt?`<div class="hint">اتبعتت ${koTime(o.sentAt)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="hint">مفيش ولا طلبية للفرع ده في السيستم.</div>'}
+    </div><div class="foot"><button class="btn" data-close="1">قفل</button></div></div></div>`; return render(); }
+  if(a==='ko-goto'){ const o=KO.list.find(x=>x.id===d.id); if(!o) return; ui.modal=null; KO.brand=''; KO.sec=o.status==='new'?(koIsStale(o)?'stale':'new'):o.status==='sent'?'sent':'done'; KO.osel=o.id; render(); setTimeout(()=>{ const e=document.querySelector('[data-act="ko-edit"],[data-kosent]'); if(e) e.scrollIntoView({block:'center'}); },50); return; }
   if(a==='ko-sec'){ KO.sec=d.v; KO.osel=null; render(); return; }
   if(a==='ko-sel'){ if(!d.v) return; KO.osel=d.v; render(); const el=document.querySelector('.ko-board'); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); return; }
   if(a==='ko-sel-shown'){ const q=KO.q.trim().toLowerCase(); S.items.filter(i=>(KO.cat==='الكل'||i.cat===KO.cat)&&(!q||i.name.toLowerCase().includes(q))).forEach(i=>d.v==='1'?KO.sel.add(i.id):KO.sel.delete(i.id)); return render(); }
