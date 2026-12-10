@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 12:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 12:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3831,12 +3831,12 @@ function viewKOrders(){
         return `<tr><td>${esc(l.name)} <span class="hint">${esc(l.unit||'')}</span>${l.addedByFactory?' <span class="chip b" style="font-size:11px">➕ المصنع ضافه</span>':''}${sz!==1?`<div class="hint" style="font-size:11px">1 ${esc(l.unit||'')} = ${fmtP(sz)} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')} · المطلوب = ${fmtP(n2(l.qty*sz))} ${esc(l.baseUnit||(item(l.itemId)||{}).unit||'')}</div>`:''}</td><td class="n">${fmtP(l.qty)}${pcsTxt(l.itemId,l.qty*sz)?`<div class="hint" style="font-size:11px;color:#8A4A0B">${pcsTxt(l.itemId,l.qty*sz)}</div>`:''}</td>
         ${mode==='new'?`<td class="n" style="${short?'color:var(--red);font-weight:600':''}">${b===null?'—':fmt(b)}${mk?`<div class="hint" style="font-size:11px;color:#1E7B45" title="الصنف ليه وصفة — لما تدوس «جهزت واتبعتت» الناقص بيتسجل إنتاج لوحده وبتتخصم خاماته">🏭 هيتسجل إنتاج ${fmtP(n2(l.qty-Math.max(0,b)))} لوحده</div>`:short?`<div class="hint" style="font-size:11px">مفيش وصفة — سجّل إنتاجه/وارده الأول</div>`:''}</td>
           <td class="n"><input type="number" min="0" step="any" data-kosent="${o.id}:${ix}" value="${l.qty}" style="width:80px;text-align:center"></td>`
-          :mode==='sent'&&KO.editId===o.id?`<td class="n"><input type="number" min="0" step="any" data-koedit="${o.id}:${ix}" value="${l._pend!=null?l._pend:(+l.sent||0)}" style="width:80px;text-align:center"></td>`
+          :mode==='sent'&&KO.editId===o.id?`<td class="n"><input type="number" min="0" step="any" data-koedit="${o.id}:${ix}" data-req="${+l.qty||0}" value="${l._pend!=null?l._pend:(+l.sent||0)}" style="width:80px;text-align:center"></td>`
           :`<td class="n">${fmtP(l.sent||0)}${pcsTxt(l.itemId,(+l.sent||0)*sz)?`<div class="hint" style="font-size:11px">${pcsTxt(l.itemId,(+l.sent||0)*sz)}</div>`:''}</td>`}
         ${mode==='done'?`<td class="n" style="${Math.abs((l.recv||0)-(l.sent||0))>0.0001?'color:var(--red);font-weight:600':''}">${fmtP(l.recv||0)}</td>`:''}</tr>`; }).join('')}
       ${mode==='new'||(mode==='sent'&&KO.editId===o.id)?koAddRow(o):''}
     </tbody></table></div>
-    ${mode==='sent'?(KO.editId===o.id?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn p" data-act="ko-editsave" data-id="${o.id}">💾 احفظ التعديل</button><button class="btn" data-act="ko-edit" data-id="">رجوع من غير حفظ</button></div>
+    ${mode==='sent'?(KO.editId===o.id?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="document.querySelectorAll('[data-koedit^=&quot;${o.id}:&quot;]').forEach(i=>i.value=i.dataset.req)">✓ كله اتبعت زي المطلوب</button><button class="btn p" data-act="ko-editsave" data-id="${o.id}">💾 احفظ التعديل</button><button class="btn" data-act="ko-edit" data-id="">رجوع من غير حفظ</button></div>
       <div class="hint" style="margin-top:6px">غيّر «اتبعت» للرقم الصح (صفر = الصنف ما اتبعتش). المنصرف من المخزن والإنتاج التلقائي بيتعدلوا لوحدهم، والفرع هيستلم بالأرقام الجديدة.</div>`
       :`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-act="ko-edit" data-id="${o.id}">✏️ عدّل اللي اتبعت</button><button class="btn" data-act="ko-slip" data-id="${o.id}">🖨️ إذن الفرع</button></div>`):''}
     ${mode==='new'?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
