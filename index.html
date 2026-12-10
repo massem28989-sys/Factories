@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '11-12 · 02:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '11-12 · 03:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3571,7 +3571,7 @@ function bpNewView(){
     <div class="panel"><h2>مراجعة وإرسال</h2><div class="pad">
       ${chosen.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${chosen.map(i=>`<span class="chip">${esc(i.name)} · <b>${fmtP(BP.qty[i.id])}</b> ${esc(koUnitOf(BP.cfg,i).unit)}</span>`).join('')}</div>`:'<div class="hint" style="margin-bottom:10px">اكتب الكميات فوق الأول.</div>'}
       <div class="grid">
-        <div><label class="f">مطلوبة يوم</label><input type="date" id="bp-need" value="${esc(BP.need||tmr)}" style="width:100%"></div>
+        <div><label class="f">مطلوبة يوم</label><input type="date" id="bp-need" min="${tmr}" value="${esc(BP.need&&BP.need>=tmr?BP.need:tmr)}" style="width:100%"></div>
         <div style="grid-column:span 2"><label class="f">ملاحظة <span class="hint">(اختياري)</span></label><input type="text" id="bp-note" value="${esc(BP.note)}" style="width:100%"></div>
       </div>
       <button class="btn p" data-bp="send" style="width:100%;margin-top:14px;padding:11px" ${chosen.length?'':'disabled'}>ابعت الطلبية للمصنع (${chosen.length} صنف)</button>
@@ -3672,7 +3672,7 @@ async function bpAct(a,d){
       if(!confirm(`هتبعت طلبية فيها ${lines.length} صنف لفرع ${BP.branch}. تأكيد؟`)) return;
       const btn=document.querySelector('[data-bp="send"]'); if(btn){ btn.disabled=true; btn.textContent='بيبعت…'; }
       const o={id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), branch:BP.branch, brand:((BP.cfg.brands||{})[BP.branch])||'', createdAt:new Date().toISOString(),
-        needDate:($('#bp-need')||{}).value||'', note:(($('#bp-note')||{}).value||'').trim(), status:'new', lines};
+        needDate:(()=>{ const t=(()=>{ const d=new Date(koDxb().ymd+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); })(); const v=($('#bp-need')||{}).value||''; return v&&v>=t?v:t; })(), note:(($('#bp-note')||{}).value||'').trim(), status:'new', lines};
       await koSave(o);
       BP.qty={}; BP.note=''; bpSaveDraft();
       BP.orders=await koList(BP.branch); BP.tab='mine'; bpRender(); toast('الطلبية اتبعتت للمصنع ✓'); return;
@@ -3706,7 +3706,7 @@ async function koLoad(){
 // طلبية من فترة التجربة: اتبعتت في التجربة، أو اتلغت/فضلت جديدة من قبل ليلة 30/11 (طلبيات ليلة 30/11 حقيقية لتوصيل 1/12)
 const koIsTrialOrder=o=>!!o.trial || koIsTestBranch(o.branch) || ((o.status==='cancelled'||o.status==='new') && koDxbOf(o.createdAt||'').ymd<'2026-11-30');
 // طلبية جديدة فات يوم توصيلها ومتصرفتش — بتتنقل لقسم لوحدها عشان «طلبيات جديدة» يبقى فيها طلبيات النهارده بس
-const koIsStale=o=>o.status==='new' && String(o.needDate||koDxbOf(o.createdAt||'').ymd) < koDxb().ymd;
+const koIsStale=o=>o.status==='new' && String(o.needDate||koDxbOf(o.createdAt||'').ymd) < koDxb().ymd && !koInWindow(o,koLastWindowDate());
 const koHasDiff=o=>o.status==='received' && o.lines.some(l=>Math.abs((+l.recv||0)-(+l.sent||0))>0.0001);
 const koDiffOpen=o=>koHasDiff(o) && !o.diffRes;
 const KO_DEC={back:'رجع للمخزن (ما اتحمّلش أو اتحسب غلط)', loss:'هالك / عجز على المصنع', driver:'عجز على السواق', extra:'اتبعت زيادة فعلًا (يتسجل منصرف)', brerr:'غلط عدّ من الفرع (مفيش زيادة)'};
