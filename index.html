@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 12:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 12:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3822,7 +3822,7 @@ function viewKOrders(){
   const orderCard=(o,mode)=>`<div class="pad" style="border-top:1px solid var(--line)">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${koBrandChip(koBrand(brandOfOrder(o)))}<b style="font-size:16px">${esc(o.branch)}</b> <span class="hint">· اتطلبت ${koTime(o.createdAt)} · مطلوبة ${esc(o.needDate||'—')}</span></div>
-      <span style="display:flex;gap:6px;flex-wrap:wrap">${o.byFactory?'<span class="chip b">📞 اتعملت من المصنع</span>':''}${o.trial?'<span class="chip">🧪 تجريبي</span>':''}${mode!=='new'&&o.sentEditedAt?`<span class="chip a">✏️ المصنع عدّل المبعوت ${koTime(o.sentEditedAt)}</span>`:''}${mode==='new'&&o.editedAt?`<span class="chip a">✏️ الفرع عدّلها ${koTime(o.editedAt)}</span>`:''}${mode==='sent'&&koLateDays(o)>=1?`<span class="chip r">⏰ الفرع ما أكدش من ${koLateDays(o)} يوم</span>`:''}<span class="chip ${mode==='sent'?'a':mode==='done'?'b':''}">${KO_STATUS[o.status]}</span></span></div>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${mode==='sent'&&KO.editId!==o.id?`<button class="btn sm p" data-act="ko-edit" data-id="${o.id}">✏️ عدّل اللي اتبعت</button>`:''}${o.byFactory?'<span class="chip b">📞 اتعملت من المصنع</span>':''}${o.trial?'<span class="chip">🧪 تجريبي</span>':''}${mode!=='new'&&o.sentEditedAt?`<span class="chip a">✏️ المصنع عدّل المبعوت ${koTime(o.sentEditedAt)}</span>`:''}${mode==='new'&&o.editedAt?`<span class="chip a">✏️ الفرع عدّلها ${koTime(o.editedAt)}</span>`:''}${mode==='sent'&&koLateDays(o)>=1?`<span class="chip r">⏰ الفرع ما أكدش من ${koLateDays(o)} يوم</span>`:''}<span class="chip ${mode==='sent'?'a':mode==='done'?'b':''}">${KO_STATUS[o.status]}</span></span></div>
     ${mode==='new'&&o.origLines?`<div class="hint" style="margin-top:4px;color:#8A4A0B">اتغيّر: ${koDiffText(o)}</div>`:''}
     ${o.note?`<div class="warnbar" style="margin-top:6px">ملاحظة الفرع: ${esc(o.note)}</div>`:''}
     <div class="tblwrap" style="margin-top:8px;max-height:none"><table><thead><tr><th>الصنف</th><th class="n">مطلوب</th>
