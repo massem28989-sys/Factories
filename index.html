@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '10-12 · 12:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '10-12 · 18:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3540,8 +3540,15 @@ function bpClosedView(){ const o=koOpensIn(), en=LANG==='en';
 function bpUsual(){ const M={}; (BP.orders||[]).filter(o=>o.status!=='cancelled').slice(0,6).forEach(o=>o.lines.forEach(l=>{ (M[l.itemId]=M[l.itemId]||[]).push(+l.qty||0); }));
   const U={}; Object.keys(M).forEach(k=>{ const a=M[k].sort((x,y)=>x-y); U[k]=a[Math.floor((a.length-1)/2)]; }); return U; }
 const bpOdd=(q,u)=>u>0 && q>=u*3 && q-u>=3;
+// 🔒 فرع عنده طلبية اتبعتتله وما أكّدش استلامها — ما يطلبش جديد قبل ما يأكد
+const bpUnrecv = () => koIsTestBranch(BP.branch) ? [] : (BP.orders||[]).filter(o=>o.status==='sent');
+function bpRecvFirstView(L){ return `<div class="panel"><div class="pad" style="text-align:center;padding:26px 16px">
+    <div style="font-size:40px">📦</div><h2 style="border:0;margin:6px 0 8px;padding:0;justify-content:center">${_bt('Confirm receiving your last order first','أكّد استلام الطلبية اللي فاتت الأول')}</h2>
+    <div class="hint" style="font-size:15px;line-height:1.9">${_bt('You have','عندك')} <b>${L.length}</b> ${_bt('order(s) sent by the factory and not confirmed yet. Count what arrived and confirm — then you can order again.','طلبية المصنع بعتها ولسه ما أكدتش استلامها. اعدّ اللي وصلك وأكّد — وبعدها تقدر تطلب.')}</div>
+    <button class="btn p" data-bp="tab" data-v="mine" style="margin-top:14px;font-size:16px">${_bt('Go to my orders','روح لـ«طلبياتي» وأكّد')}</button></div></div>`; }
 function bpNewView(){
   if(!koOpen()) return bpClosedView();
+  { const U=bpUnrecv(); if(U.length) return bpRecvFirstView(U); }
   if(!BP.items.length) return `<div class="panel"><div class="pad"><div class="warnbar">المصنع لسه ما حددش الأصناف اللي الفروع تطلبها.</div></div></div>`;
   const q=BP.q.trim().toLowerCase();
   const shown=BP.items.filter(i=>!q||i.name.toLowerCase().includes(q));
@@ -3653,6 +3660,7 @@ async function bpAct(a,d){
       const lines=BP.items.filter(i=>+BP.qty[i.id]>0).map(i=>{ const u=koUnitOf(BP.cfg,i); return {itemId:i.id,name:i.name,unit:u.unit,qty:+BP.qty[i.id],size:u.size,baseUnit:u.base}; });
       if(!lines.length) return toast('اكتب الكميات الأول',1);
       if(!koOpen()) { toast(LANG==='en'?'Ordering is open from 10:00 pm to 12:00 midnight only':'الطلب متاح من 10 بالليل لحد 12 نص الليل بس',1); return bpRender(); }
+      try{ BP.orders=await koList(BP.branch); }catch(e){} if(bpUnrecv().length){ toast(_bt('Confirm receiving your last order first','أكّد استلام الطلبية اللي فاتت الأول'),1); return bpRender(); }
       const U=bpUsual(); const odd=lines.filter(l=>bpOdd(l.qty,U[l.itemId]));
       if(odd.length && !confirm(_bt('⚠ These quantities are much higher than usual:\n','⚠ الكميات دي أكبر بكتير من المعتاد:\n')+odd.map(l=>`• ${l.name}: ${fmtP(l.qty)} (${_bt('usually','عادةً')} ${fmtP(U[l.itemId])})`).join('\n')+_bt('\n\nAre they correct?','\n\nمتأكد إنها صح؟'))) return;
       if(!confirm(`هتبعت طلبية فيها ${lines.length} صنف لفرع ${BP.branch}. تأكيد؟`)) return;
