@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '11-12 · 15:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '11-12 · 15:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3709,7 +3709,7 @@ const koIsTrialOrder=o=>!!o.trial || koIsTestBranch(o.branch) || ((o.status==='c
 const koIsStale=o=>o.status==='new' && String(o.needDate||koDxbOf(o.createdAt||'').ymd) < koDxb().ymd && !koInWindow(o,koLastWindowDate());
 const koHasDiff=o=>o.status==='received' && o.lines.some(l=>Math.abs((+l.recv||0)-(+l.sent||0))>0.0001);
 const koDiffOpen=o=>koHasDiff(o) && !o.diffRes;
-const KO_DEC={back:'رجع للمخزن (ما اتحمّلش أو اتحسب غلط)', loss:'هالك / عجز على المصنع', driver:'عجز على السواق', extra:'اتبعت زيادة فعلًا (يتسجل منصرف)', brerr:'غلط عدّ من الفرع (مفيش زيادة)'};
+const KO_DEC={brok:'الفرع استلم كله — سجّل غلط (يتصحح لـ«اتبعت»)', back:'رجع للمخزن (ما اتحمّلش أو اتحسب غلط)', loss:'هالك / عجز على المصنع', driver:'عجز على السواق', extra:'اتبعت زيادة فعلًا (يتسجل منصرف)', brerr:'غلط عدّ من الفرع (مفيش زيادة)'};
 const koBilled=l=>l.billed!=null?+l.billed:(+l.sent||0); // اللي الفرع بيتحاسب عليه
 const koLateDays=o=>o.sentAt?Math.floor((Date.now()-Date.parse(o.sentAt))/864e5):0;
 function koDiffText(o){ const A={}, B={}; (o.origLines||[]).forEach(l=>A[l.itemId]=l); o.lines.forEach(l=>B[l.itemId]=l); const out=[];
@@ -3873,7 +3873,7 @@ function viewKOrders(){
       :`<div style="margin-top:8px;background:#FFF6F6;border:1.5px solid #E9A3A3;border-radius:10px;padding:10px 12px">
         <b>⚖️ فيه فرق — اختار حصل إيه لكل صنف واعتمده</b>
         <div class="hint" style="margin:2px 0 8px">من غير اعتماد، المخزن هيفضل شايل إنه صرف اللي اتبعت، والفرع شايف إنه استلم أقل — والفرق ده هيبان عجز آخر الشهر.</div>
-        ${o.lines.map((l,ix)=>{ const df=n2((+l.recv||0)-(+l.sent||0)); if(Math.abs(df)<=0.0001) return ''; const opts=df<0?['back','loss','driver']:['extra','brerr'];
+        ${o.lines.map((l,ix)=>{ const df=n2((+l.recv||0)-(+l.sent||0)); if(Math.abs(df)<=0.0001) return ''; const opts=df<0?['brok','back','loss','driver']:['extra','brerr'];
           return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="min-width:150px">${esc(l.name)}</b><span class="chip ${df<0?'r':'a'}">${df<0?'ناقص':'زيادة'} ${fmtP(Math.abs(df))} ${esc(l.unit||'')}</span>
             <select data-kodec="${o.id}:${ix}"><option value="">— اختار —</option>${opts.map(k=>`<option value="${k}">${KO_DEC[k]}</option>`).join('')}</select></div>`; }).join('')}
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><input type="text" data-kodecnote="${o.id}" placeholder="ملاحظة (اختياري): مين قال إيه…" style="flex:1;min-width:200px"><button class="btn p" data-act="ko-diff" data-id="${o.id}">✓ اعتماد الفرق</button></div></div>`):''}
@@ -4069,6 +4069,7 @@ async function koAct(a,d){
       for(const x of L){ const l=fresh.lines[x.ix]; const it=item(l.itemId); const q=n2(Math.abs(x.diff)*koLineSize(l));
         if(x.dec==='back'){ if(live&&it){ const m={id:uid('m'),dir:'in',itemId:it.id,qty:q,date:today(),price:+it.price||0,party:`مرتجع صرف — ${fresh.branch}`,reason:'تصحيح صرف: الفرع استلم أقل والكمية فضلت في المصنع'}; S.moves.push(m); mv.push(m.id); } l.sent=+l.recv||0; }
         else if(x.dec==='extra'){ if(live&&it){ const res=dispenseOut(it.id,q,today(),fresh.branch,'صرف للفروع'); if(res.error){ toast(`${l.name}: ${res.error}`,1); continue; } if(res.move) mv.push(res.move.id); } l.sent=+l.recv||0; }
+        else if(x.dec==='brok'){ l.recvOrig=+l.recv||0; l.recv=+l.sent||0; }
         else if(x.dec==='loss'||x.dec==='driver'){ l.billed=+l.recv||0; l.lossBy=x.dec; }
         // brerr: الفرع كتب زيادة غلط — بيتحاسب على اللي اتبعت
       }
