@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '11-12 · 21:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '11-12 · 21:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12950,6 +12950,18 @@ function pcWhy(itId, D){ const it=item(itId); if(!it) return null;
   const tot={rcv:n2(sm(g.rcv)), prodIn:n2(sm(g.prodIn)), disp:n2(sm(g.disp)), prodOut:n2(sm(g.prodOut)), waste:n2(g.waste), other:n2(sm(g.other)), settle:n2(g.settle)};
   const exp=n2(base+tot.rcv+tot.prodIn-tot.disp-tot.prodOut-tot.waste-tot.other+tot.settle);
   return {it, base, from, fromTxt, g, tot, exp, days:a?Math.max(1,Math.round((new Date(D)-new Date(a.d))/864e5)):null}; }
+// 🧩 الصنف ده بيدخل في أنهي منتجات (مباشر + المنتجات اللي بتتعمل منها) — عشان تجردها من نفس المكان
+function pcUsedIn(id){ const out=[], seen=new Set([id]);
+  const walk=(src,per,depth,via)=>{ if(depth>2) return; S.recipes.forEach(r=>{ if(!(r.outQty>0)||seen.has(r.outItemId)) return; const l=(r.lines||[]).find(l=>l.itemId===src&&!l.by); if(!l) return; const it=item(r.outItemId); if(!it) return;
+      seen.add(r.outItemId); const p=n2(per*l.qty/r.outQty*1e4)/1e4; out.push({it,per:p,via}); walk(r.outItemId,p,depth+1,it.name); }); };
+  walk(id,1,0,''); return out; }
+function pcUsedHtml(x){ const P=ui.pc; const U=pcUsedIn(x.it.id); const u=esc(x.it.unit);
+  const cur=id=>{ const r=P.rows.find(r=>r.itemId===id&&!r.err); return r?r:null; };
+  return `<div style="padding:4px 2px"><b>🧩 ${esc(x.it.name)} بيدخل في:</b> <span class="hint">اكتب الموجود من كل منتج — السيستم يخصم مقابله من ${esc(x.it.name)} ويتحسب الفرق من جديد</span>
+    <table style="margin-top:6px;width:auto"><thead><tr><th>المنتج</th><th class="n">بياخد من ${esc(x.it.name)}</th><th class="n">اتجرد</th><th>اجرده</th></tr></thead><tbody>
+    ${U.map(o=>{ const c=cur(o.it.id); return `<tr><td>${esc(o.it.name)}${o.via?`<div class="pcs hint">عن طريق ${esc(o.via)}</div>`:''}</td><td class="n">${fmt(o.per)} ${u} / ${esc(o.it.unit)}</td><td class="n">${c?`<b>${fmt(+c.qty||0)}</b>`:'<span class="hint">مش في الجرد</span>'}</td>
+      <td style="white-space:nowrap"><input type="number" min="0" step="any" data-pcuq="${esc(o.it.id)}" value="${c&&(!c.parts||c.parts.length<=1)?esc(c.qty):''}" placeholder="0" style="width:90px;text-align:center"> ${esc(o.it.unit)} <button class="btn sm" data-pcuset="${esc(o.it.id)}">✓</button></td></tr>`; }).join('')}
+    </tbody></table></div>`; }
 function pcWhyHtml(x, D){ const W=pcWhy(x.it.id, D); if(!W) return ''; const u=esc(x.it.unit); const f=v=>fmt(n2(v));
   const top=(mp,n)=>[...mp.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,v])=>`${esc(String(k).replace(/^\s*FAE\s*-\s*/i,''))} <b>${f(v)}</b>`).join(' · ');
   const L=[]; const line=(sign,lbl,v,det,c)=>{ if(Math.abs(v)<0.005) return; L.push(`<tr><td style="width:24px;text-align:center;font-weight:800;color:${c||'#555'}">${sign}</td><td style="white-space:nowrap">${lbl}</td><td class="n"><b>${f(v)}</b> ${u}</td><td class="hint" style="font-size:12px">${det||''}</td></tr>`); };
@@ -13001,8 +13013,8 @@ function pcModal(){
     return `<tr class="${v.err?'pce':Math.abs(v.val)>=200?'pcbig':''}">
       <td><input class="pcq" data-pcq="${v.i}" value="${esc(qtyTxt(r))}" title="الكمية زي ما اتعدّت — مثلًا 26 كرتونه أو 63 كرتونه + 3 باكت">${conv}${r.conv&&!conv?`<div class="pcs hint">${esc(r.conv)}</div>`:''}</td>
       <td><input list="pc-items" class="pcn${r.err&&!r.it?' err':''}" data-pcname="${v.i}" value="${esc(r.it?r.it.name:r.name||'')}">${r.err?`<div class="pcs" style="color:#A32D2D">${esc(r.err)}</div>`:''}${r.need&&r.it?r.need.map(u=>`<div class="pcconv">1 ${esc(u)} = <input type="number" step="any" min="0" data-pcconv="${esc(r.it.id)}|${esc(unitKey(u))}"> ${esc(r.it.unit)}</div>`).join(''):''}${r.skip?`<div class="pcs hint">اتجمع مع «${esc(r.mergedInto)}»</div>`:''}${r.merged?`<div class="pcs hint">مجموع ${r.merged} سطر</div>`:''}</td>
-      <td class="n"><b>${x?fmt(x.actual):'—'}</b>${x?`<div class="pcs hint">${esc(x.it.unit)}</div>`:''}</td><td class="n">${book}</td><td class="n">${x?dl(x):'—'}${x&&Math.abs(x.diff)>=0.005&&!x.rec?`<div><button class="pcwhy" data-pcwhy="${esc(x.it.id)}">${P.why&&P.why[x.it.id]?'▲ اقفل':'🔎 ليه؟'}</button></div>`:''}</td><td class="n">${x?money(v.val):''}</td><td>${x?kind(x):''}${x&&Math.abs(x.diff)>=0.005&&!x.rec?`<div style="margin-top:4px"><select data-pccause="${esc(x.it.id)}" style="font-size:12px;max-width:170px;${!(P.cause&&P.cause[x.it.id])&&Math.abs(v.val)>=100?'border-color:#E5A3A3;background:#FFF6F6':''}"><option value="">سبب الفرق؟</option>${VAR_CAUSES.map(([k,l])=>`<option value="${k}"${P.cause&&P.cause[x.it.id]===k?' selected':''}>${l}</option>`).join('')}</select></div>`:''}</td>
-      <td><button class="pcx" data-pcdel="${v.i}" title="شيل السطر">✕</button></td></tr>${x&&P.why&&P.why[x.it.id]?`<tr><td colspan="8" style="background:#fff">${pcWhyHtml(x,D)}</td></tr>`:''}`; };
+      <td class="n"><b>${x?fmt(x.actual):'—'}</b>${x?`<div class="pcs hint">${esc(x.it.unit)}</div>`:''}</td><td class="n">${book}</td><td class="n">${x?dl(x):'—'}${x&&Math.abs(x.diff)>=0.005&&!x.rec?`<div><button class="pcwhy" data-pcwhy="${esc(x.it.id)}">${P.why&&P.why[x.it.id]?'▲ اقفل':'🔎 ليه؟'}</button></div>`:''}${x&&Math.abs(x.diff)>=0.005&&!x.rec&&pcUsedIn(x.it.id).length?`<div><button class="pcwhy" data-pcused="${esc(x.it.id)}" style="margin-top:3px">${P.used&&P.used[x.it.id]?'▲ اقفل':`🧩 بيدخل في ${pcUsedIn(x.it.id).length}`}</button></div>`:''}</td><td class="n">${x?money(v.val):''}</td><td>${x?kind(x):''}${x&&Math.abs(x.diff)>=0.005&&!x.rec?`<div style="margin-top:4px"><select data-pccause="${esc(x.it.id)}" style="font-size:12px;max-width:170px;${!(P.cause&&P.cause[x.it.id])&&Math.abs(v.val)>=100?'border-color:#E5A3A3;background:#FFF6F6':''}"><option value="">سبب الفرق؟</option>${VAR_CAUSES.map(([k,l])=>`<option value="${k}"${P.cause&&P.cause[x.it.id]===k?' selected':''}>${l}</option>`).join('')}</select></div>`:''}</td>
+      <td><button class="pcx" data-pcdel="${v.i}" title="شيل السطر">✕</button></td></tr>${x&&P.why&&P.why[x.it.id]?`<tr><td colspan="8" style="background:#fff">${pcWhyHtml(x,D)}</td></tr>`:''}${x&&P.used&&P.used[x.it.id]?`<tr><td colspan="8" style="background:#F7FBFF">${pcUsedHtml(x)}</td></tr>`:''}`; };
   function dl(x){ return `<b style="color:${x.diff>0.005?'#2E7D32':x.diff<-0.005?'#A32D2D':'inherit'}">${x.diff>0?'+':''}${fmt(x.diff)}</b>`; }
   const settings=`<div class="pcset">
       <label>📅 يوم الجرد <input type="date" id="pc-date" value="${esc(P.date)}"></label>
@@ -13083,6 +13095,14 @@ function pcBind(){
   document.querySelectorAll('[data-cd]').forEach(x=>x.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('[data-cd]')]; const k=all.indexOf(x); if(all[k+1]) all[k+1].focus(); } });
   document.querySelectorAll('[data-pccause]').forEach(x=>x.onchange=()=>{ P.cause=P.cause||{}; P.cause[x.dataset.pccause]=x.value; });
   document.querySelectorAll('[data-pcwhy]').forEach(b=>b.onclick=()=>{ P.why=P.why||{}; const k=b.dataset.pcwhy; P.why[k]=!P.why[k]; pcRerender(); });
+  document.querySelectorAll('[data-pcused]').forEach(b=>b.onclick=()=>{ P.used=P.used||{}; const k=b.dataset.pcused; P.used[k]=!P.used[k]; pcRerender(); });
+  const pcuSet=id=>{ const inp=document.querySelector(`[data-pcuq="${id}"]`); if(!inp) return; const v=inp.value===''?null:+inp.value; const it=item(id); if(!it) return;
+    const ix=P.rows.findIndex(r=>r.itemId===id&&!r.err);
+    if(v==null||!(v>=0)){ return; }
+    const raw=`${it.name} ${v} ${it.unit||''}`.trim(); const row={raw, name:it.name, qty:v, unit:it.unit||'', parts:[{qty:v,unit:it.unit||'',f:null}], itemId:id};
+    if(ix>=0) P.rows[ix]=row; else P.rows.push(row); pcSyncText(); toast(`✓ ${it.name}: ${fmt(v)} ${it.unit||''} — اتحسب`); pcRerender(); };
+  document.querySelectorAll('[data-pcuset]').forEach(b=>b.onclick=()=>pcuSet(b.dataset.pcuset));
+  document.querySelectorAll('[data-pcuq]').forEach(i=>i.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); pcuSet(i.dataset.pcuq); } });
   const so=$('#pc-sort'); if(so) so.onchange=()=>{ P.sort=so.value; pcRerender(); };
   const qq=$('#pc-q'); if(qq){ qq.oninput=()=>{ P.q=qq.value; clearTimeout(window.__pcq); window.__pcq=setTimeout(()=>{ pcRerender(); const e=$('#pc-q'); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },350); }; }
   const w2=$('#pc-when2'); if(w2) w2.onchange=()=>{ P.when=w2.value; pcRerender(); };
