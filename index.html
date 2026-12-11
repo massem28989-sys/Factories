@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '11-12 · 15:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '11-12 · 21:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12917,14 +12917,14 @@ function pcPlan(P){
     const rec=startMode?null:S.recipes.find(x=>x.outItemId===r.it.id && x.outQty>0);
     return {...r, book:b, diff:n2(r.actual-b), rec}; });
   // محاكاة: إنتاج المنتجات بيغيّر دفتري خاماتها قبل التسوية — عشان المعاينة تبيّن الفرق الحقيقي اللي هيتسجل
-  const delta=new Map(); const D=P.date||today();
+  const delta=new Map(), src=new Map(); const D=P.date||today(); const addSrc=(id,name,q)=>{ const m=src.get(id)||new Map(); m.set(name,n2((m.get(name)||0)+q)); src.set(id,m); };
   base.filter(r=>r.rec && Math.abs(r.diff)>=0.005).forEach(r=>{
     if(r.diff>0){ const bal=new Map(), ops=[], short=[]; planProduction(r.it.id, r.diff, bal, ops, short, 0, new Set([r.it.id]));
-      ops.forEach(op=>{ op.lines.forEach(l=>delta.set(l.itemId, n2((delta.get(l.itemId)||0)-l.qty))); (op.byl||[]).forEach(l=>delta.set(l.itemId, n2((delta.get(l.itemId)||0)+l.qty))); delta.set(op.r.outItemId, n2((delta.get(op.r.outItemId)||0)+n2(op.r.outQty*op.b))); });
+      ops.forEach(op=>{ op.lines.forEach(l=>{ delta.set(l.itemId, n2((delta.get(l.itemId)||0)-l.qty)); addSrc(l.itemId, r.it.name, -l.qty); }); (op.byl||[]).forEach(l=>{ delta.set(l.itemId, n2((delta.get(l.itemId)||0)+l.qty)); addSrc(l.itemId, r.it.name, l.qty); }); delta.set(op.r.outItemId, n2((delta.get(op.r.outItemId)||0)+n2(op.r.outQty*op.b))); });
       delta.set(r.it.id, n2((delta.get(r.it.id)||0)-r.diff)); }
     else { const made=S.moves.filter(m=>m.date===D&&m.itemId===r.it.id&&m.dir==='in'&&m.runId&&!isByMove(m)).reduce((t,m)=>t+(+m.qty||0),0); const c=Math.min(-r.diff, made);
-      if(c>0) r.rec.lines.forEach(l=>delta.set(l.itemId, n2((delta.get(l.itemId)||0)+l.qty*c/r.rec.outQty))); } });
-  const all=base.map(r=>{ if(r.rec) return r; const dl=delta.get(r.it.id)||0; if(Math.abs(dl)<0.005) return r; const b=n2(r.book+dl); return {...r, book:b, diff:n2(r.actual-b), afterProd:dl}; });
+      if(c>0) r.rec.lines.forEach(l=>{ delta.set(l.itemId, n2((delta.get(l.itemId)||0)+l.qty*c/r.rec.outQty)); addSrc(l.itemId, r.it.name, l.qty*c/r.rec.outQty); }); } });
+  const all=base.map(r=>{ if(r.rec) return r; const dl=delta.get(r.it.id)||0; if(Math.abs(dl)<0.005) return r; const b=n2(r.book+dl); return {...r, book:b, diff:n2(r.actual-b), afterProd:dl, prodSrc:[...(src.get(r.it.id)||new Map())].filter(x=>Math.abs(x[1])>=0.005)}; });
   return {rows, all, errs:rows.filter(r=>r.err&&!r.skip)};
 }
 const PRE_REASON='استهلاك قبل بدء البرنامج';
@@ -12997,7 +12997,7 @@ function pcModal(){
     const conv=r.it&&r.parts&&r.parts.length===1&&r.parts[0].unit&&!r.err?(()=>{ const u=r.parts[0].unit; const m=/× ([\d.,]+) =/.exec(r.conv||''); return m?`<div class="pcconv">1 ${esc(u)} = <input type="number" step="any" min="0" data-pcf2="${v.i}" value="${esc(m[1].replace(/,/g,''))}"> ${esc(r.it.unit)}</div>`:''; })():'';
     const book=x?`${fmt(x.book)}${(()=>{ const ins=pcTodayIns(x.it, D); if(ins.length) return P.when==='start'?`<div class="pcs" style="color:#8A4A0B">وارد ${fmt(n2(ins.reduce((t,m)=>t+(+m.qty||0),0)))} بيتضاف بعد الجرد</div>`
         : ins.map(m=>`<label class="pcs pcin"><input type="checkbox" data-pcin="${esc(m.id)}"${P.incl&&P.incl[m.id]?' checked':''}> وارد ${esc(m.party||'')} ${fmt(m.qty)} داخل في الجرد</label>`).join('');
-        return x.diff>0.005&&!x.rec?`<div class="pcs" style="color:#A32D2D">مفيش وارد متسجل — لو استلمت سجّله الأول</div>`:''; })()}${x.afterProd?`<div class="pcs hint">بعد ${x.afterProd>0?'رجوع':'خصم'} ${fmt(Math.abs(x.afterProd))} للإنتاج</div>`:''}`:'—';
+        return x.diff>0.005&&!x.rec?`<div class="pcs" style="color:#A32D2D">مفيش وارد متسجل — لو استلمت سجّله الأول</div>`:''; })()}${x.afterProd?`<div class="pcs hint">بعد ${x.afterProd>0?'رجوع':'خصم'} ${fmt(Math.abs(x.afterProd))} للإنتاج${(x.prodSrc||[]).length?`<br>↳ المقابل: ${x.prodSrc.map(([nm,q])=>`${esc(String(nm).split(' - ').pop())} ${fmt(Math.abs(q))}`).join(' · ')}`:''}</div>`:''}`:'—';
     return `<tr class="${v.err?'pce':Math.abs(v.val)>=200?'pcbig':''}">
       <td><input class="pcq" data-pcq="${v.i}" value="${esc(qtyTxt(r))}" title="الكمية زي ما اتعدّت — مثلًا 26 كرتونه أو 63 كرتونه + 3 باكت">${conv}${r.conv&&!conv?`<div class="pcs hint">${esc(r.conv)}</div>`:''}</td>
       <td><input list="pc-items" class="pcn${r.err&&!r.it?' err':''}" data-pcname="${v.i}" value="${esc(r.it?r.it.name:r.name||'')}">${r.err?`<div class="pcs" style="color:#A32D2D">${esc(r.err)}</div>`:''}${r.need&&r.it?r.need.map(u=>`<div class="pcconv">1 ${esc(u)} = <input type="number" step="any" min="0" data-pcconv="${esc(r.it.id)}|${esc(unitKey(u))}"> ${esc(r.it.unit)}</div>`).join(''):''}${r.skip?`<div class="pcs hint">اتجمع مع «${esc(r.mergedInto)}»</div>`:''}${r.merged?`<div class="pcs hint">مجموع ${r.merged} سطر</div>`:''}</td>
