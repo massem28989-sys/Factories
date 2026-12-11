@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '11-12 · 21:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '11-12 · 21:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12791,7 +12791,7 @@ function cntDraftLoad(D){ try{ return JSON.parse(localStorage.getItem(cntDraftKe
 function cntDraftSave(P){ try{ localStorage.setItem(cntDraftKey(P.D), JSON.stringify({vals:P.vals||{}, parts:P.parts||{}, at:Date.now()})); }catch(e){} }
 function cntDraftClear(D){ try{ localStorage.removeItem(cntDraftKey(D)); }catch(e){} }
 function cntUnitsOf(it){ const U=[]; if(+it.packSize>0 && it.packUnit && unitKey(it.packUnit)!==unitKey(it.unit)) U.push({k:'p',u:it.packUnit,f:+it.packSize});
-  const m=(S.cntMid||{})[it.id]; if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
+  const m=(S.cntMid||{})[it.id]; if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); else if(!U.length&&nomPackOf(it)) U.push({k:'s',u:'كرتونة',f:nomPackOf(it)}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
 function cntUnitInputs(it,P){ const U=cntUnitsOf(it); const pv=(P.parts||{})[it.id]||{};
   const tot=cntPartsTotal(it,pv);
   return `<div dir="rtl" style="display:flex;gap:5px;align-items:flex-end;justify-content:flex-start;flex-wrap:wrap">${U.map(x=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--mut)">${esc(x.u)}${x.f!==1?` <span style="font-size:10px">(${fmt(x.f)})</span>`:''}
@@ -12997,7 +12997,7 @@ function pcModal(){
     const conv=r.it&&r.parts&&r.parts.length===1&&r.parts[0].unit&&!r.err?(()=>{ const u=r.parts[0].unit; const m=/× ([\d.,]+) =/.exec(r.conv||''); return m?`<div class="pcconv">1 ${esc(u)} = <input type="number" step="any" min="0" data-pcf2="${v.i}" value="${esc(m[1].replace(/,/g,''))}"> ${esc(r.it.unit)}</div>`:''; })():'';
     const book=x?`${fmt(x.book)}${(()=>{ const ins=pcTodayIns(x.it, D); if(ins.length) return P.when==='start'?`<div class="pcs" style="color:#8A4A0B">وارد ${fmt(n2(ins.reduce((t,m)=>t+(+m.qty||0),0)))} بيتضاف بعد الجرد</div>`
         : ins.map(m=>`<label class="pcs pcin"><input type="checkbox" data-pcin="${esc(m.id)}"${P.incl&&P.incl[m.id]?' checked':''}> وارد ${esc(m.party||'')} ${fmt(m.qty)} داخل في الجرد</label>`).join('');
-        return x.diff>0.005&&!x.rec?`<div class="pcs" style="color:#A32D2D">مفيش وارد متسجل — لو استلمت سجّله الأول</div>`:''; })()}${x.afterProd?`<div class="pcs hint">بعد ${x.afterProd>0?'رجوع':'خصم'} ${fmt(Math.abs(x.afterProd))} للإنتاج${(x.prodSrc||[]).length?`<br>↳ المقابل: ${x.prodSrc.map(([nm,q])=>`${esc(String(nm).split(' - ').pop())} ${fmt(Math.abs(q))}`).join(' · ')}`:''}</div>`:''}`:'—';
+        return x.diff>0.005&&!x.rec?`<div class="pcs" style="color:#A32D2D">مفيش وارد متسجل — لو استلمت سجّله الأول</div>`:''; })()}${(()=>{ const n=nomPackOf(x.it); if(!n||x.rec) return ''; const c=x.actual/n; return Math.abs(c-Math.round(c))>0.01?`<div class="pcs" style="color:#A35F00">⚖️ اتعدّ بالوزن — الوارد والصرف محسوبين كرتونة = ${fmt(n)}. اكتبه كراتين: «${Math.floor(c)} كرتونة (${fmt(n)})» + المفتوح بالكيلو</div>`:''; })()}${x.afterProd?`<div class="pcs hint">بعد ${x.afterProd>0?'رجوع':'خصم'} ${fmt(Math.abs(x.afterProd))} للإنتاج${(x.prodSrc||[]).length?`<br>↳ المقابل: ${x.prodSrc.map(([nm,q])=>`${esc(String(nm).split(' - ').pop())} ${fmt(Math.abs(q))}`).join(' · ')}`:''}</div>`:''}`:'—';
     return `<tr class="${v.err?'pce':Math.abs(v.val)>=200?'pcbig':''}">
       <td><input class="pcq" data-pcq="${v.i}" value="${esc(qtyTxt(r))}" title="الكمية زي ما اتعدّت — مثلًا 26 كرتونه أو 63 كرتونه + 3 باكت">${conv}${r.conv&&!conv?`<div class="pcs hint">${esc(r.conv)}</div>`:''}</td>
       <td><input list="pc-items" class="pcn${r.err&&!r.it?' err':''}" data-pcname="${v.i}" value="${esc(r.it?r.it.name:r.name||'')}">${r.err?`<div class="pcs" style="color:#A32D2D">${esc(r.err)}</div>`:''}${r.need&&r.it?r.need.map(u=>`<div class="pcconv">1 ${esc(u)} = <input type="number" step="any" min="0" data-pcconv="${esc(r.it.id)}|${esc(unitKey(u))}"> ${esc(r.it.unit)}</div>`).join(''):''}${r.skip?`<div class="pcs hint">اتجمع مع «${esc(r.mergedInto)}»</div>`:''}${r.merged?`<div class="pcs hint">مجموع ${r.merged} سطر</div>`:''}</td>
