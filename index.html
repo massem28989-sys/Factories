@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '12-12 · 12:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '12-12 · 15:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -9747,16 +9747,20 @@ function prOpenGroups(){
     .sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 /* سياسة إقفال طلبات الشراء: الطلب اللي عدّى ميعاد توصيله بيومين من غير استلام بيتقفل لوحده */
-const PR_GRACE_DAYS=2;
+const PR_GRACE_DAYS=7;
 const prDue=r=>String(r.needDate||String(r.createdAt||'').slice(0,10)||'');
 const prAddDays=(ymd,n)=>{ const d=new Date(ymd+'T12:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
 async function prAutoExpire(){
   if(VIEWER||CHEF||!DB.on) return; const T=today(); const at=new Date().toISOString(); let n=0; const names=[];
+  // 🔓 اللي اتقفل تلقائي بالقاعدة القديمة (يومين) ولسه جوه المهلة الجديدة → يرجع مفتوح
+  let re=0; PURCHASE_REQUESTS.forEach(r=>{ if(!r.autoClosed||r.reopenedAuto) return; const due=prDue(r); if(!due||prAddDays(due,PR_GRACE_DAYS)<T) return;
+    if(r.status==='cancelled'||(r.status==='fulfilled'&&r.closedShort)){ r.status='approved'; ['cancelledAt','cancelReason','fulfilledAt','closedShort','shortQty','autoClosed'].forEach(k=>delete r[k]); r.reopenedAuto=at; re++; } });
+  if(re){ const ok=await savePurchaseRequests(); if(ok) toast(`🔓 رجع مفتوح ${re} صنف من طلبات الشرا كانوا اتقفلوا تلقائي — المهلة بقت ${PR_GRACE_DAYS} أيام`); }
   PURCHASE_REQUESTS.forEach(r=>{ if(r.status!=='approved') return; const due=prDue(r); if(!due || prAddDays(due,PR_GRACE_DAYS)>=T) return;
     if(+r.receivedQty>0){ r.status='fulfilled'; r.fulfilledAt=at; r.closedShort=true; r.shortQty=n2((+r.qty||0)-(+r.receivedQty||0)); r.autoClosed=true; }
     else { r.status='cancelled'; r.cancelledAt=at; r.cancelReason=`ما وصلش — اتقفل تلقائي بعد ${PR_GRACE_DAYS} يوم من ميعاد التوصيل (${due})`; r.autoClosed=true; }
     n++; names.push(`${r.supplier||''}: ${r.itemName}`); });
-  if(n){ const ok=await savePurchaseRequests(); if(ok) toast(`🔒 اتقفل تلقائي ${n} صنف من طلبات شراء عدّى ميعادها بيومين — اتسجلوا «ما وصلش»`); }
+  if(n){ const ok=await savePurchaseRequests(); if(ok) toast(`🔒 اتقفل تلقائي ${n} صنف من طلبات شراء عدّى ميعادها بـ ${PR_GRACE_DAYS} أيام — اتسجلوا «ما وصلش»`); }
 }
 function prAwaitingCount(){ try{ return purReqLoaded ? prOpenGroups().length : 0; }catch(e){ return 0; } }
 function prAwaitingPanel(){
