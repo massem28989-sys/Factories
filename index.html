@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '11-12 · 21:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '12-12 · 11:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3662,6 +3662,7 @@ async function bpAct(a,d){
     if(a==='cat'){ BP.cat=d.v; return bpRender(); }
     if(a==='reload'){ BP.orders=await koList(BP.branch); toast('اتحدثت'); return bpRender(); }
     if(a==='send'){
+      if(BP.sending) return; BP.sending=true; try{
       bpApplyBrand();
       const lines=BP.items.filter(i=>+BP.qty[i.id]>0).map(i=>{ const u=koUnitOf(BP.cfg,i); return {itemId:i.id,name:i.name,unit:u.unit,qty:+BP.qty[i.id],size:u.size,baseUnit:u.base}; });
       if(!lines.length) return toast('اكتب الكميات الأول',1);
@@ -3669,6 +3670,15 @@ async function bpAct(a,d){
       try{ BP.orders=await koList(BP.branch); }catch(e){} if(bpUnrecv().length){ toast(_bt('Confirm receiving your last order first','أكّد استلام الطلبية اللي فاتت الأول'),1); return bpRender(); }
       const U=bpUsual(); const odd=lines.filter(l=>bpOdd(l.qty,U[l.itemId]));
       if(odd.length && !confirm(_bt('⚠ These quantities are much higher than usual:\n','⚠ الكميات دي أكبر بكتير من المعتاد:\n')+odd.map(l=>`• ${l.name}: ${fmtP(l.qty)} (${_bt('usually','عادةً')} ${fmtP(U[l.itemId])})`).join('\n')+_bt('\n\nAre they correct?','\n\nمتأكد إنها صح؟'))) return;
+      // 🔁 فيه طلبية الليلة لنفس الفرع لسه ما اتجهزتش → ما نعملش طلبية تانية
+      { const W=koLastWindowDate(); const ex=(BP.orders||[]).filter(o=>o.status==='new'&&(koInWindow(o,W)||Date.now()-Date.parse(o.createdAt||0)<3*3600e3)).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+        if(ex){ const same=ex.lines.length===lines.length&&lines.every(l=>{ const e=ex.lines.find(x=>x.itemId===l.itemId); return e&&Math.abs(+e.qty-l.qty)<1e-9; });
+          if(same){ BP.qty={}; BP.note=''; bpSaveDraft(); BP.tab='mine'; bpRender(); return toast(_bt('This order was already sent ✓','الطلبية دي اتبعتت قبل كده ✓ — مش هتتكرر')); }
+          if(!confirm(_bt(`You already sent an order tonight (${ex.lines.length} items).\nOK = add these items to it (same items are added up)\nCancel = go back`,`انت بعت طلبية الليلة خلاص (${ex.lines.length} صنف).\nOK = ضيف الأصناف دي عليها (الصنف الموجود الكمية تتجمع)\nCancel = ارجع`))) return;
+          const fresh=(await koList(BP.branch)).find(x=>x.id===ex.id); if(!fresh||fresh.status!=='new'){ toast(_bt('The factory already started on it — send as a new order','المصنع بدأ يجهزها — ابعت تاني كطلبية جديدة'),1); BP.orders=await koList(BP.branch); return bpRender(); }
+          lines.forEach(l=>{ const e=fresh.lines.find(x=>x.itemId===l.itemId); if(e) e.qty=n2((+e.qty||0)+l.qty); else fresh.lines.push(l); });
+          const nt=(($('#bp-note')||{}).value||'').trim(); if(nt) fresh.note=[fresh.note,nt].filter(Boolean).join(' · ');
+          fresh.editedAt=new Date().toISOString(); await koSave(fresh); BP.qty={}; BP.note=''; bpSaveDraft(); BP.orders=await koList(BP.branch); BP.tab='mine'; bpRender(); return toast(_bt('Added to tonight\'s order ✓','اتضافت على طلبية الليلة ✓')); } }
       if(!confirm(`هتبعت طلبية فيها ${lines.length} صنف لفرع ${BP.branch}. تأكيد؟`)) return;
       const btn=document.querySelector('[data-bp="send"]'); if(btn){ btn.disabled=true; btn.textContent='بيبعت…'; }
       const o={id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), branch:BP.branch, brand:((BP.cfg.brands||{})[BP.branch])||'', createdAt:new Date().toISOString(),
@@ -3676,6 +3686,7 @@ async function bpAct(a,d){
       await koSave(o);
       BP.qty={}; BP.note=''; bpSaveDraft();
       BP.orders=await koList(BP.branch); BP.tab='mine'; bpRender(); toast('الطلبية اتبعتت للمصنع ✓'); return;
+      } finally { BP.sending=false; }
     }
     if(a==='cancel'){
       const o=BP.orders.find(x=>x.id===d.id); if(!o||o.status!=='new') return;
@@ -3916,7 +3927,7 @@ function koOrdersBoard(X){ const {fresh,stale,sent,done,openDiff,orderCard,brand
     return `<button data-act="ko-sel" data-v="${o.id}" style="display:flex;gap:8px;align-items:center;width:100%;text-align:right;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:${o.id===KO.osel?'var(--brand-bg,#FFF1DE)':'transparent'};cursor:pointer;font:inherit;${o.id===KO.osel?'box-shadow:inset -4px 0 0 var(--brand,#D97B17)':''}">
       ${B?`<img src="${B.logo()}" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:contain;flex:none">`:''}
       <span style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.branch)}</b><span class="hint" style="font-size:11.5px">${n} صنف · ${esc(koTime(o.sentAt&&KO.sec!=='new'?o.sentAt:o.createdAt))}</span></span>
-      ${o.byFactory?'<span title="اتعملت من المصنع">📞</span>':''}${late?'<span class="chip r">⏰</span>':''}${dif?'<span class="chip r">⚖️</span>':''}${o.editedAt&&KO.sec==='new'?'<span class="chip a" title="الفرع عدّلها">✏️</span>':''}</button>`; };
+      ${o.byFactory?'<span title="اتعملت من المصنع">📞</span>':''}${late?'<span class="chip r">⏰</span>':''}${dif?'<span class="chip r">⚖️</span>':''}${o.editedAt&&KO.sec==='new'?'<span class="chip a" title="الفرع عدّلها">✏️</span>':''}${KO.sec==='new'&&L0.filter(x=>x.branch===o.branch&&dayOf(x)===dayOf(o)).length>1?'<span class="chip r" title="الفرع ليه أكتر من طلبية لنفس اليوم — راجعهم والغي المكرر">2×</span>':''}</button>`; };
   const dayBar=days.length>1?`<div class="pad" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line);padding-top:8px;padding-bottom:8px"><span class="hint">📅 يوم التسليم:</span>
       <button class="btn sm ${!KO.day?'p':''}" data-act="ko-day" data-v="">كل الأيام <b>${L0.length}</b></button>${days.map(dd=>`<button class="btn sm ${KO.day===dd?'p':''}" data-act="ko-day" data-v="${dd}">${koDayLbl(dd)} <b>${L0.filter(o=>dayOf(o)===dd).length}</b></button>`).join('')}</div>`:'';
   return `<div class="panel"><div class="pad" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)">${secs.map(tab).join('')}</div>${dayBar}
