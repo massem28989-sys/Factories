@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 18:35'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 18:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12847,7 +12847,7 @@ function cntModal(){
   const locName=id=>{ const l=LOCS.find(l=>l.id===id); return l?l.name:'📦 من غير مكان'; };
   const locShown=x=>!P.loc||(P.loc==='__none'?!locOf(x):locOf(x)===P.loc);
   const left=L.list.filter(x=>!x.done).length;
-  const row=x=>`<tr data-cntrow="${esc((x.it.name+' '+(x.it.cat||'')).toLowerCase())}" style="${x.done?'opacity:.55':''}${P.q&&!(x.it.name+' '+(x.it.cat||'')).toLowerCase().includes(String(P.q).toLowerCase())?';display:none':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div></td>
+  const row=x=>`<tr data-cntrow="${esc((x.it.name+' '+(x.it.cat||'')).toLowerCase())}" style="${x.done?'opacity:.55':''}${P.q&&!(x.it.name+' '+(x.it.cat||'')).toLowerCase().includes(String(P.q).toLowerCase())?';display:none':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div>${LOCS.length&&canLoc()?`<select data-cntloc="${esc(x.it.id)}" style="margin-top:4px;font-size:12px;padding:3px 4px;max-width:150px;${locOf(x)?'':'border-color:var(--red,#c33)'}"><option value="">📍 ${locOf(x)?'شيل المكان':'حدد مكانه…'}</option>${LOCS.map(l=>`<option value="${l.id}" ${locOf(x)===l.id?'selected':''}>📍 ${esc(l.name)}</option>`).join('')}</select>`:''}</td>
     <td><span class="chip ${x.g==='A'?'r':x.g==='B'?'a':'b'}">${x.g==='A'?'أ':x.g==='B'?'ب':'ج'}</span></td>
     <td class="n">${fmt(calc(x.it).book)} <span class="hint">${esc(x.it.unit||'')}</span></td>
     <td class="n">${x.done?'<span class="chip g">✓ اتجرد</span>':cntUnitInputs(x.it,P)}</td></tr>`;
@@ -12872,6 +12872,8 @@ function cntBind(){
   document.querySelectorAll('[data-cntv]').forEach(i=>i.oninput=()=>{ P.vals[i.dataset.cntv]=i.value; cntDraftSave(P); });
   document.querySelectorAll('[data-cntp]').forEach(i=>i.oninput=()=>{ const [id,k]=i.dataset.cntp.split('|'); const it=item(id); if(!it) return; P.parts=P.parts||{}; const pv=(P.parts[id]=P.parts[id]||{}); pv[k]=i.value;
     const t=cntPartsText(it,pv); if(t) P.vals[id]=t; else delete P.vals[id]; cntDraftSave(P); const tot=cntPartsTotal(it,pv); const h=document.querySelector(`[data-cnttot="${id}"]`); if(h) h.textContent=tot!=null?`= ${fmt(tot)} ${it.unit||''}${cntSetsOf(pv)>1?' (المجموع)':''}`:''; });
+  document.querySelectorAll('[data-cntloc]').forEach(sl=>sl.onchange=()=>{ const id=sl.dataset.cntloc; S.itemLoc=S.itemLoc||{}; if(sl.value) S.itemLoc[id]=sl.value; else delete S.itemLoc[id]; lqSaveSoon();
+    const l=(S.locs||[]).find(x=>x.id===sl.value); toast(sl.value?`📍 ${(item(id)||{}).name||''} ← ${l?l.name:''}`:'اتشال المكان'); sl.style.borderColor=sl.value?'':'var(--red,#c33)'; });
   document.querySelectorAll('[data-cntg]').forEach(sl=>sl.onchange=async()=>{ S.cntGrp=S.cntGrp||{}; if(sl.value) S.cntGrp[sl.dataset.cntg]=sl.value; else delete S.cntGrp[sl.dataset.cntg]; await saveMain(); });
 }
 /* ================= 📋 جرد بعد الصرف — تلزق القايمة زي ما هي، والفرق يتسجل صح ================= */
