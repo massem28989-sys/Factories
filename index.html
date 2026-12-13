@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 17:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 18:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12819,13 +12819,16 @@ function cntUnitInputs(it,P){ const U=cntUnitsOf(it); const pv=(P.parts||{})[it.
 function cntPartsTotal(it,pv){ let t=0, any=false; cntUnitsOf(it).forEach(x=>{ const v=pv&&pv[x.k]; if(v!==undefined&&v!==''&&!isNaN(+v)){ t+= +v*x.f; any=true; } }); return any?n2(t):null; }
 function cntPartsText(it,pv){ const parts=[]; cntUnitsOf(it).forEach(x=>{ const v=pv&&pv[x.k]; if(v!==undefined&&v!==''&&!isNaN(+v)&&+v!==0) parts.push(`${+v} ${x.u}${x.k!=='b'?` (${x.f})`:''}`); });
   if(!parts.length){ const z=cntUnitsOf(it).some(x=>pv&&pv[x.k]!==undefined&&pv[x.k]!==''); return z?`0 ${it.unit||''}`:''; } return parts.join(' + '); }
+function cntFilter(q){ const P=ui.cnt||(ui.cnt={}); P.q=q; const t=String(q||'').trim().toLowerCase(); let n=0;
+  document.querySelectorAll('[data-cntrow]').forEach(r=>{ const ok=!t||r.dataset.cntrow.includes(t); r.style.display=ok?'':'none'; if(ok) n++; });
+  const e=document.getElementById('cnt-q-none'); if(e) e.style.display=t&&!n?'':'none'; }
 function cntModal(){
   if(S.cntGrp===undefined || !(S.cntGrp||{}).__sun1) setTimeout(()=>{ if(!(S.cntGrp||{}).__sun1 && /فروج|farooj/i.test(String(FACTORY))) cntSundayInit().then(()=>{ if(ui.cnt){ ui.modal=cntModal(); render(); cntBind(); } }); },0);
   const P=ui.cnt||(ui.cnt={D:today(), edit:false, vals:{}});
   if(P._restored!==P.D){ P._restored=P.D; const dr=cntDraftLoad(P.D); if(dr){ P.vals={...(dr.vals||{}), ...(P.vals||{})}; P.parts={...(dr.parts||{}), ...(P.parts||{})}; } }
   const L=cntPlan(P.D);
   const left=L.list.filter(x=>!x.done).length;
-  const row=x=>`<tr style="${x.done?'opacity:.55':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div></td>
+  const row=x=>`<tr data-cntrow="${esc((x.it.name+' '+(x.it.cat||'')).toLowerCase())}" style="${x.done?'opacity:.55':''}${P.q&&!(x.it.name+' '+(x.it.cat||'')).toLowerCase().includes(String(P.q).toLowerCase())?';display:none':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div></td>
     <td><span class="chip ${x.g==='A'?'r':x.g==='B'?'a':'b'}">${x.g==='A'?'أ':x.g==='B'?'ب':'ج'}</span></td>
     <td class="n">${fmt(calc(x.it).book)} <span class="hint">${esc(x.it.unit||'')}</span></td>
     <td class="n">${x.done?'<span class="chip g">✓ اتجرد</span>':cntUnitInputs(x.it,P)}</td></tr>`;
@@ -12838,7 +12841,7 @@ function cntModal(){
         <span class="hint">أ ${L.A} صنف كل يوم · ب ${L.B} (نصهم كل يوم) · ج ${L.C} (قسم كل يوم)</span>
         <button class="btn sm" data-act="cnt-edit" style="margin-inline-start:auto">${P.edit?'← رجوع للجرد':'⚙ المجموعات'}</button></div>
       ${P.edit?editTbl():`<div class="hint" style="line-height:1.8;margin-bottom:8px">اعد الأصناف دي بعد ما العربيات تخرج، واكتب الفعلي. بعد «كمّل» هتشوف الفرق لكل صنف قبل ما يتسجل (والاستلام اللي وصل النهارده تعلّم عليه «داخل في الجرد» أو لأ).</div>
-        ${L.list.length?`<table class="gridcols"><thead><tr><th>الصنف</th><th>مج</th><th class="n">الدفتري دلوقتي</th><th class="n">الفعلي</th></tr></thead><tbody>${L.list.map(row).join('')}</tbody></table>`:'<div class="empty">مفيش أصناف للجرد النهارده</div>'}`}
+        ${L.list.length?`<input type="search" id="cnt-q" placeholder="🔎 دوّر على صنف…" value="${esc(P.q||'')}" style="width:100%;margin-bottom:8px;font-size:15px" oninput="cntFilter(this.value)"><div id="cnt-q-none" class="hint" style="display:none;margin-bottom:8px">مفيش صنف بالاسم ده في جرد النهارده — لو عايز تجرده غيّر مجموعته لـ«أ» من ⚙ المجموعات</div><table class="gridcols"><thead><tr><th>الصنف</th><th>مج</th><th class="n">الدفتري دلوقتي</th><th class="n">الفعلي</th></tr></thead><tbody>${L.list.map(row).join('')}</tbody></table>`:'<div class="empty">مفيش أصناف للجرد النهارده</div>'}`}
     </div>
     <div class="foot">${P.edit?'':`<button class="btn" data-act="cnt-print">🖨 اطبع ورقة الجرد</button><button class="btn p" data-act="cnt-go">كمّل ← راجع الفروق</button>`}<button class="btn" data-close="1">قفل</button></div></div></div>`;
 }
