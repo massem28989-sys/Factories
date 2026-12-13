@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 17:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 17:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -15511,8 +15511,8 @@ async function _act(a,d){
     // الطلبية نفسها اللي في السطر (مش أول طلبية للفرع — لو الفترة فيها أكتر من يوم كان بيمسك طلبية يوم تاني)
     const oi=BO.orders[+d.i]; const o=(oi&&oi.branch===d.b)?oi:BO.orders.find(x=>x.branch===d.b); if(!o) return;
     const T=boDispDate(); const todo=[], skip=[], dup=[];
-    const FORCE=d.force==='1'; if(FORCE&&!confirm(`↻ صرف طلبية «${o.branch}» بتاعة ${o.date||''} كلها من الأول؟\n\nاستخدمه بس لو الطلبية متعلّمة «اتصرف» وصرفها مش متسجل في «منصرف» (اتلخبطت مع طلبية تانية).`)) return;
-    for(const l of (o.items||[])){ if(!(+l.qty>0) || (l.brDisp&&!FORCE)) continue;
+    const FORCE=d.force==='1'; if(FORCE&&!confirm(`↻ صرف طلبية «${o.branch}» بتاعة ${o.date||''} كلها من الأول؟\n\nهيصرف الأصناف اللي اتعلّمت «اتصرف» من طلبية تانية بنفس الاسم (مش اللي اتصرفت من زرار الفرع للطلبية دي).\nاستخدمه بس لو صرفها مش متسجل في «منصرف».`)) return;
+    for(const l of (o.items||[])){ if(!(+l.qty>0) || l.brDisp) continue; // اللي اتصرف من الزرار ده للطلبية دي بالذات ما يتكررش حتى مع «صرف تاني»
       const m=findMatchingLocalItem(l.name); if(!m){ skip.push(`${l.name}: مش متطابق`); continue; }
       if(boIsWeigh(l.name)){ skip.push(`${l.name}: بالوزن — اصرفه من «⚖️ وزن وصرف»`); continue; }
       if(!FORCE && (boIsDone(l.name) || l.sent!=null)){ continue; }
