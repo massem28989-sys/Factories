@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 17:25'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 17:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -15510,15 +15510,17 @@ async function _act(a,d){
   if(a==='bo-disp-branch'){ // 🚚 صرف طلبية فرع واحد (العربية بتاعته طلعت) — من غير ما تستنى باقي الفروع
     // الطلبية نفسها اللي في السطر (مش أول طلبية للفرع — لو الفترة فيها أكتر من يوم كان بيمسك طلبية يوم تاني)
     const oi=BO.orders[+d.i]; const o=(oi&&oi.branch===d.b)?oi:BO.orders.find(x=>x.branch===d.b); if(!o) return;
-    const T=boDispDate(); const todo=[], skip=[];
+    const T=boDispDate(); const todo=[], skip=[], dup=[];
     for(const l of (o.items||[])){ if(!(+l.qty>0) || l.brDisp) continue;
       const m=findMatchingLocalItem(l.name); if(!m){ skip.push(`${l.name}: مش متطابق`); continue; }
       if(boIsWeigh(l.name)){ skip.push(`${l.name}: بالوزن — اصرفه من «⚖️ وزن وصرف»`); continue; }
       if(boIsDone(l.name) || l.sent!=null){ continue; }
       const cf=convFactorOf(l.name); if(cf===null){ skip.push(`${l.name}: محتاج معامل تحويل`); continue; }
-      if(S.moves.some(x=>x.dir==='out'&&x.reason==='صرف للفروع'&&x.itemId===m.id&&x.party===o.branch&&x.date===T)){ skip.push(`${l.name}: اتصرف قبل كده النهارده`); continue; }
+      if(S.moves.some(x=>x.dir==='out'&&x.reason==='صرف للفروع'&&x.itemId===m.id&&x.party===o.branch&&x.date===T)){ dup.push({l,m,cf,q:n2(+l.qty*cf)}); continue; }
       if(boSettledByReport(o.branch, m.id, l.name, T)){ skip.push(`${l.name}: اتظبط من بلاغ فرق`); continue; }
       todo.push({l,m,cf,q:n2(+l.qty*cf)}); }
+    if(dup.length){ const two=confirm(`⚠️ ${dup.length} صنف من الطلبية دي اتصرفوا للفرع ده بتاريخ ${T} قبل كده:\n${dup.slice(0,8).map(x=>'• '+x.l.name).join('\n')}${dup.length>8?'\n…':''}\n\nلو ده من طلبية تانية لنفس الفرع (طلبيتين اتبعتوا نفس اليوم) دوس OK عشان يتصرفوا كمان.\nلو نفس الطلبية واتصرفت خلاص دوس Cancel.`);
+      if(two) todo.push(...dup); else dup.forEach(x=>skip.push(`${x.l.name}: اتصرف قبل كده النهارده`)); }
     if(!todo.length) return toast(skip.length?`مفيش حاجة تتصرف — ${skip.slice(0,3).join(' · ')}`:'الفرع ده اتصرف كله',1);
     if(!confirm(`صرف طلبية «${o.branch}» بتاعة ${o.date||''} (${todo.length} صنف)\nهيتسجل الصرف بتاريخ ${T}${T!==o.date?' ⚠️ (مش نفس يوم الطلبية)':''}. تأكيد؟${skip.length?`\n\nمش هيتصرف هنا (${skip.length}):\n${skip.slice(0,8).map(x=>'• '+x).join('\n')}`:''}`)) return;
     if(CHGLOG===null) await chgLogLoad(); try{ await autoPriceSync(); }catch(e){}
