@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 17:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 17:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6346,7 +6346,7 @@ function viewBranchOrders(){
           <td style="white-space:nowrap"><button class="btn sm" data-boorder="${i}">${open?'إخفاء':'عرض التفاصيل'}</button>
             <button class="btn sm" data-act="bo-print" data-v="blind" data-b="${esc(o.branch)}" title="ورقة استلام الفرع ده (الأصناف من غير كميات)">🖨️ ورقة الاستلام</button>
             ${(()=>{ const L=(o.items||[]).filter(l=>+l.qty>0); const dn=L.filter(l=>l.brDisp||l.sent!=null).length;
-              return dn>=L.length&&L.length?`<span class="chip g">✓ اتصرف</span>`:`<button class="btn sm g" data-act="bo-disp-branch" data-b="${esc(o.branch)}" data-i="${i}">🚚 اصرف الفرع ده${dn?` (${L.length-dn} باقي)`:''}</button>`; })()}</td>
+              return dn>=L.length&&L.length?`<span class="chip g">✓ اتصرف</span>${isOwner()?` <button class="btn sm" data-act="bo-disp-branch" data-b="${esc(o.branch)}" data-i="${i}" data-force="1" title="الطلبية متعلّمة «اتصرف» بس صرفها مش متسجل — اصرفها كلها">↻ صرف تاني</button>`:''}`:`<button class="btn sm g" data-act="bo-disp-branch" data-b="${esc(o.branch)}" data-i="${i}">🚚 اصرف الفرع ده${dn?` (${L.length-dn} باقي)`:''}</button>`; })()}</td>
         </tr>${open?`<tr><td colspan="5" style="background:#F7FAFB;padding:12px">
           <div class="hint" style="margin-bottom:8px">أي تعديل هنا بيتكتب فعليًا في طلبية الفرع نفسها.</div>
           <table class="gridcols" style="background:#fff;border-radius:8px">
@@ -15511,10 +15511,11 @@ async function _act(a,d){
     // الطلبية نفسها اللي في السطر (مش أول طلبية للفرع — لو الفترة فيها أكتر من يوم كان بيمسك طلبية يوم تاني)
     const oi=BO.orders[+d.i]; const o=(oi&&oi.branch===d.b)?oi:BO.orders.find(x=>x.branch===d.b); if(!o) return;
     const T=boDispDate(); const todo=[], skip=[], dup=[];
-    for(const l of (o.items||[])){ if(!(+l.qty>0) || l.brDisp) continue;
+    const FORCE=d.force==='1'; if(FORCE&&!confirm(`↻ صرف طلبية «${o.branch}» بتاعة ${o.date||''} كلها من الأول؟\n\nاستخدمه بس لو الطلبية متعلّمة «اتصرف» وصرفها مش متسجل في «منصرف» (اتلخبطت مع طلبية تانية).`)) return;
+    for(const l of (o.items||[])){ if(!(+l.qty>0) || (l.brDisp&&!FORCE)) continue;
       const m=findMatchingLocalItem(l.name); if(!m){ skip.push(`${l.name}: مش متطابق`); continue; }
       if(boIsWeigh(l.name)){ skip.push(`${l.name}: بالوزن — اصرفه من «⚖️ وزن وصرف»`); continue; }
-      if(boIsDone(l.name) || l.sent!=null){ continue; }
+      if(!FORCE && (boIsDone(l.name) || l.sent!=null)){ continue; }
       const cf=convFactorOf(l.name); if(cf===null){ skip.push(`${l.name}: محتاج معامل تحويل`); continue; }
       if(S.moves.some(x=>x.dir==='out'&&x.reason==='صرف للفروع'&&x.itemId===m.id&&x.party===o.branch&&x.date===T)){ dup.push({l,m,cf,q:n2(+l.qty*cf)}); continue; }
       if(boSettledByReport(o.branch, m.id, l.name, T)){ skip.push(`${l.name}: اتظبط من بلاغ فرق`); continue; }
