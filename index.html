@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 18:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 18:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12806,8 +12806,13 @@ function cntPlan(D){
 // 💾 مسودة الجرد: اللي اتكتب بيتحفظ على الجهاز أول بأول — لو خرجت لتبويب تاني أو الصفحة اتقفلت يرجع زي ما هو
 const cntDraftKey = D => 'cntDraft:'+FACTORY+':'+D;
 function cntDraftLoad(D){ try{ return JSON.parse(localStorage.getItem(cntDraftKey(D))||'null'); }catch(e){ return null; } }
-function cntDraftSave(P){ try{ localStorage.setItem(cntDraftKey(P.D), JSON.stringify({vals:P.vals||{}, parts:P.parts||{}, at:Date.now()})); }catch(e){} }
-function cntDraftClear(D){ try{ localStorage.removeItem(cntDraftKey(D)); }catch(e){} }
+function cntDraftSave(P){ try{ localStorage.setItem(cntDraftKey(P.D), JSON.stringify({vals:P.vals||{}, parts:P.parts||{}, at:Date.now()})); }catch(e){} cntSrvPush(P); }
+// ☁️ مسودة الجرد على السيرفر — عشان صاحب الشغل يشوف اللي المدير كتبه قبل ما يدوس «كمّل»
+let _cntSrvT=null;
+function cntSrvPush(P){ if(!DB.on||VIEWER) return; clearTimeout(_cntSrvT); const D=P.D, v={vals:{...(P.vals||{})}, parts:JSON.parse(JSON.stringify(P.parts||{})), at:new Date().toISOString(), by:(typeof ROLE!=='undefined'?ROLE:'')};
+  _cntSrvT=setTimeout(()=>{ sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'cntdraft:'+D,v}]}).catch(()=>{}); },1200); }
+async function cntSrvLoad(D){ try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.'+encodeURIComponent('cntdraft:'+D)+'&select=v',{prefer:'return=representation'}); const v=r&&r[0]&&r[0].v; return v&&!v.cleared?v:null; }catch(e){ return null; } }
+function cntDraftClear(D){ try{ localStorage.removeItem(cntDraftKey(D)); }catch(e){} clearTimeout(_cntSrvT); if(DB.on&&!VIEWER) sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'cntdraft:'+D,v:{cleared:true,at:new Date().toISOString()}}]}).catch(()=>{}); }
 function cntUnitsOf(it){ const U=[]; if(+it.packSize>0 && it.packUnit && unitKey(it.packUnit)!==unitKey(it.unit)) U.push({k:'p',u:it.packUnit,f:+it.packSize});
   const m=(S.cntMid||{})[it.id]; if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); else if(!U.length&&nomPackOf(it)) U.push({k:'s',u:'كرتونة',f:nomPackOf(it)}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
 function cntUnitInputs(it,P){ const U=cntUnitsOf(it); const pv=(P.parts||{})[it.id]||{};
@@ -12825,6 +12830,10 @@ function cntFilter(q){ const P=ui.cnt||(ui.cnt={}); P.q=q; const t=String(q||'')
 function cntModal(){
   if(S.cntGrp===undefined || !(S.cntGrp||{}).__sun1) setTimeout(()=>{ if(!(S.cntGrp||{}).__sun1 && /فروج|farooj/i.test(String(FACTORY))) cntSundayInit().then(()=>{ if(ui.cnt){ ui.modal=cntModal(); render(); cntBind(); } }); },0);
   const P=ui.cnt||(ui.cnt={D:today(), edit:false, vals:{}});
+  if(P._srv!==P.D && DB.on){ P._srv=P.D; const D0=P.D; cntSrvLoad(D0).then(v=>{ if(!v||!ui.cnt||ui.cnt.D!==D0) return; const Q=ui.cnt; let n=0;
+      Object.keys(v.vals||{}).forEach(k=>{ if(Q.vals[k]==null||Q.vals[k]===''){ Q.vals[k]=v.vals[k]; if(v.parts&&v.parts[k]){ Q.parts=Q.parts||{}; Q.parts[k]=v.parts[k]; } n++; } });
+      Q.srvInfo={n:Object.keys(v.vals||{}).filter(k=>String(v.vals[k]).trim()!=='').length, at:v.at, by:v.by};
+      if(ui.modal&&String(ui.modal).includes('جرد النهارده')){ ui.modal=cntModal(); render(); try{ cntBind(); }catch(e){} } }); }
   if(P._restored!==P.D){ P._restored=P.D; const dr=cntDraftLoad(P.D); if(dr){ P.vals={...(dr.vals||{}), ...(P.vals||{})}; P.parts={...(dr.parts||{}), ...(P.parts||{})}; } }
   const L=cntPlan(P.D);
   const left=L.list.filter(x=>!x.done).length;
@@ -12840,6 +12849,7 @@ function cntModal(){
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="hint">اليوم:</span><input type="date" id="cnt-date" value="${esc(P.D)}">
         <span class="hint">أ ${L.A} صنف كل يوم · ب ${L.B} (نصهم كل يوم) · ج ${L.C} (قسم كل يوم)</span>
         <button class="btn sm" data-act="cnt-edit" style="margin-inline-start:auto">${P.edit?'← رجوع للجرد':'⚙ المجموعات'}</button></div>
+      ${!P.edit&&P.srvInfo&&P.srvInfo.n?`<div class="warnbar" style="margin-bottom:8px">✍️ <b>${P.srvInfo.n} صنف متكتبين</b> ${P.srvInfo.by==='owner'?'من حساب صاحب الشغل':P.srvInfo.by?'من حساب المدير':''} — آخر تعديل ${new Date(P.srvInfo.at).toLocaleTimeString('ar-EG',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit'})} · لسه ما اتسجلوش. دوس «كمّل ← راجع الفروق» تشوف الفرق.</div>`:''}
       ${P.edit?editTbl():`<div class="hint" style="line-height:1.8;margin-bottom:8px">اعد الأصناف دي بعد ما العربيات تخرج، واكتب الفعلي. بعد «كمّل» هتشوف الفرق لكل صنف قبل ما يتسجل (والاستلام اللي وصل النهارده تعلّم عليه «داخل في الجرد» أو لأ).</div>
         ${L.list.length?`<input type="search" id="cnt-q" placeholder="🔎 دوّر على صنف…" value="${esc(P.q||'')}" style="width:100%;margin-bottom:8px;font-size:15px" oninput="cntFilter(this.value)"><div id="cnt-q-none" class="hint" style="display:none;margin-bottom:8px">مفيش صنف بالاسم ده في جرد النهارده — لو عايز تجرده غيّر مجموعته لـ«أ» من ⚙ المجموعات</div><table class="gridcols"><thead><tr><th>الصنف</th><th>مج</th><th class="n">الدفتري دلوقتي</th><th class="n">الفعلي</th></tr></thead><tbody>${L.list.map(row).join('')}</tbody></table>`:'<div class="empty">مفيش أصناف للجرد النهارده</div>'}`}
     </div>
