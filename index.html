@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 18:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '13-12 · 18:35'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12815,15 +12815,21 @@ async function cntSrvLoad(D){ try{ const r=await sb('stock_settings?'+fEq()+'&k=
 function cntDraftClear(D){ try{ localStorage.removeItem(cntDraftKey(D)); }catch(e){} clearTimeout(_cntSrvT); if(DB.on&&!VIEWER) sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'cntdraft:'+D,v:{cleared:true,at:new Date().toISOString()}}]}).catch(()=>{}); }
 function cntUnitsOf(it){ const U=[]; if(+it.packSize>0 && it.packUnit && unitKey(it.packUnit)!==unitKey(it.unit)) U.push({k:'p',u:it.packUnit,f:+it.packSize});
   const m=(S.cntMid||{})[it.id]; if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); else if(!U.length&&nomPackOf(it)) U.push({k:'s',u:'كرتونة',f:nomPackOf(it)}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
+// أكتر من جزء لنفس الصنف (جزء فوق وجزء تحت): المفاتيح k و k@1 و k@2 … كلهم بيتجمعوا
+const cntSetsOf=pv=>{ let n=1; Object.keys(pv||{}).forEach(k=>{ const m=k.match(/@(\d+)$/); if(m) n=Math.max(n,+m[1]+1); }); return n; };
 function cntUnitInputs(it,P){ const U=cntUnitsOf(it); const pv=(P.parts||{})[it.id]||{};
-  const tot=cntPartsTotal(it,pv);
-  return `<div dir="rtl" style="display:flex;gap:5px;align-items:flex-end;justify-content:flex-start;flex-wrap:wrap">${U.map(x=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--mut)">${esc(x.u)}${x.f!==1?` <span style="font-size:10px">(${fmt(x.f)})</span>`:''}
-      <input type="number" min="0" step="any" inputmode="decimal" data-cntp="${esc(it.id)}|${x.k}" value="${pv[x.k]??''}" placeholder="0" style="width:70px;font-size:17px;padding:7px 4px;text-align:center"></label>`).join('')}
-    <button class="btn sm" data-act="cnt-mid" data-id="${esc(it.id)}" title="ضيف/غيّر وحدة تانية (زي حبة أو جالون)" style="padding:6px 8px">⚙</button></div>
-    <div class="hint" data-cnttot="${esc(it.id)}" style="margin-top:2px">${tot!=null?`= ${fmt(tot)} ${esc(it.unit||'')}`:''}</div>`; }
-function cntPartsTotal(it,pv){ let t=0, any=false; cntUnitsOf(it).forEach(x=>{ const v=pv&&pv[x.k]; if(v!==undefined&&v!==''&&!isNaN(+v)){ t+= +v*x.f; any=true; } }); return any?n2(t):null; }
-function cntPartsText(it,pv){ const parts=[]; cntUnitsOf(it).forEach(x=>{ const v=pv&&pv[x.k]; if(v!==undefined&&v!==''&&!isNaN(+v)&&+v!==0) parts.push(`${+v} ${x.u}${x.k!=='b'?` (${x.f})`:''}`); });
-  if(!parts.length){ const z=cntUnitsOf(it).some(x=>pv&&pv[x.k]!==undefined&&pv[x.k]!==''); return z?`0 ${it.unit||''}`:''; } return parts.join(' + '); }
+  const tot=cntPartsTotal(it,pv); const NS=Math.max(cntSetsOf(pv), ((P.nsets||{})[it.id]||1));
+  const set=si=>{ const sx=si?'@'+si:''; return `<div dir="rtl" style="display:flex;gap:5px;align-items:flex-end;justify-content:flex-start;flex-wrap:wrap;${si?'margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)':''}">${si||NS>1?`<span class="hint" style="align-self:center;min-width:44px">${si?'جزء '+(si+1):'جزء 1'}</span>`:''}${U.map(x=>`<label style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--mut)">${esc(x.u)}${x.f!==1?` <span style="font-size:10px">(${fmt(x.f)})</span>`:''}
+      <input type="number" min="0" step="any" inputmode="decimal" data-cntp="${esc(it.id)}|${x.k}${sx}" value="${pv[x.k+sx]??''}" placeholder="0" style="width:70px;font-size:17px;padding:7px 4px;text-align:center"></label>`).join('')}
+    ${si?'':`<button class="btn sm" data-act="cnt-mid" data-id="${esc(it.id)}" title="ضيف/غيّر وحدة تانية (زي حبة أو جالون)" style="padding:6px 8px">⚙</button>`}</div>`; };
+  return `${Array.from({length:NS},(_,i)=>set(i)).join('')}
+    <div style="display:flex;gap:8px;align-items:center;margin-top:3px"><span class="hint" data-cnttot="${esc(it.id)}">${tot!=null?`= ${fmt(tot)} ${esc(it.unit||'')}${NS>1?' (المجموع)':''}`:''}</span>
+    <button class="btn sm" data-act="cnt-addset" data-id="${esc(it.id)}" style="margin-inline-start:auto;padding:4px 8px" title="الصنف ده في أكتر من مكان (فوق وتحت) — ضيف خانات للجزء التاني والسيستم يجمعهم">➕ جزء في مكان تاني</button></div>`; }
+function cntPartsTotal(it,pv){ let t=0, any=false; const U=cntUnitsOf(it); const NS=cntSetsOf(pv);
+  for(let si=0;si<NS;si++){ const sx=si?'@'+si:''; U.forEach(x=>{ const v=pv&&pv[x.k+sx]; if(v!==undefined&&v!==''&&!isNaN(+v)){ t+= +v*x.f; any=true; } }); } return any?n2(t):null; }
+function cntPartsText(it,pv){ const parts=[]; const U=cntUnitsOf(it); const NS=cntSetsOf(pv); let z=false;
+  for(let si=0;si<NS;si++){ const sx=si?'@'+si:''; U.forEach(x=>{ const v=pv&&pv[x.k+sx]; if(v!==undefined&&v!=='') z=true; if(v!==undefined&&v!==''&&!isNaN(+v)&&+v!==0) parts.push(`${+v} ${x.u}${x.k!=='b'?` (${x.f})`:''}`); }); }
+  if(!parts.length) return z?`0 ${it.unit||''}`:''; return parts.join(' + '); }
 function cntFilter(q){ const P=ui.cnt||(ui.cnt={}); P.q=q; const t=String(q||'').trim().toLowerCase(); let n=0;
   document.querySelectorAll('[data-cntrow]').forEach(r=>{ const ok=!t||r.dataset.cntrow.includes(t); r.style.display=ok?'':'none'; if(ok) n++; });
   const e=document.getElementById('cnt-q-none'); if(e) e.style.display=t&&!n?'':'none'; }
@@ -12836,6 +12842,10 @@ function cntModal(){
       if(ui.modal&&String(ui.modal).includes('جرد النهارده')){ ui.modal=cntModal(); render(); try{ cntBind(); }catch(e){} } }); }
   if(P._restored!==P.D){ P._restored=P.D; const dr=cntDraftLoad(P.D); if(dr){ P.vals={...(dr.vals||{}), ...(P.vals||{})}; P.parts={...(dr.parts||{}), ...(P.parts||{})}; } }
   const L=cntPlan(P.D);
+  const LOCS=(S.locs||[]); const locOf=x=>(S.itemLoc||{})[x.it.id]||''; const locIx=id=>{ const i=LOCS.findIndex(l=>l.id===id); return i<0?999:i; };
+  if(LOCS.length){ L.list=L.list.slice().sort((a,b)=>locIx(locOf(a))-locIx(locOf(b))); }
+  const locName=id=>{ const l=LOCS.find(l=>l.id===id); return l?l.name:'📦 من غير مكان'; };
+  const locShown=x=>!P.loc||(P.loc==='__none'?!locOf(x):locOf(x)===P.loc);
   const left=L.list.filter(x=>!x.done).length;
   const row=x=>`<tr data-cntrow="${esc((x.it.name+' '+(x.it.cat||'')).toLowerCase())}" style="${x.done?'opacity:.55':''}${P.q&&!(x.it.name+' '+(x.it.cat||'')).toLowerCase().includes(String(P.q).toLowerCase())?';display:none':''}"><td><b>${esc(x.it.name)}</b><div class="hint">${esc(x.it.cat||'')}</div></td>
     <td><span class="chip ${x.g==='A'?'r':x.g==='B'?'a':'b'}">${x.g==='A'?'أ':x.g==='B'?'ب':'ج'}</span></td>
@@ -12851,7 +12861,8 @@ function cntModal(){
         <button class="btn sm" data-act="cnt-edit" style="margin-inline-start:auto">${P.edit?'← رجوع للجرد':'⚙ المجموعات'}</button></div>
       ${!P.edit&&P.srvInfo&&P.srvInfo.n?`<div class="warnbar" style="margin-bottom:8px">✍️ <b>${P.srvInfo.n} صنف متكتبين</b> ${P.srvInfo.by==='owner'?'من حساب صاحب الشغل':P.srvInfo.by?'من حساب المدير':''} — آخر تعديل ${new Date(P.srvInfo.at).toLocaleTimeString('ar-EG',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit'})} · لسه ما اتسجلوش. دوس «كمّل ← راجع الفروق» تشوف الفرق.</div>`:''}
       ${P.edit?editTbl():`<div class="hint" style="line-height:1.8;margin-bottom:8px">اعد الأصناف دي بعد ما العربيات تخرج، واكتب الفعلي. بعد «كمّل» هتشوف الفرق لكل صنف قبل ما يتسجل (والاستلام اللي وصل النهارده تعلّم عليه «داخل في الجرد» أو لأ).</div>
-        ${L.list.length?`<input type="search" id="cnt-q" placeholder="🔎 دوّر على صنف…" value="${esc(P.q||'')}" style="width:100%;margin-bottom:8px;font-size:15px" oninput="cntFilter(this.value)"><div id="cnt-q-none" class="hint" style="display:none;margin-bottom:8px">مفيش صنف بالاسم ده في جرد النهارده — لو عايز تجرده غيّر مجموعته لـ«أ» من ⚙ المجموعات</div><table class="gridcols"><thead><tr><th>الصنف</th><th>مج</th><th class="n">الدفتري دلوقتي</th><th class="n">الفعلي</th></tr></thead><tbody>${L.list.map(row).join('')}</tbody></table>`:'<div class="empty">مفيش أصناف للجرد النهارده</div>'}`}
+        ${LOCS.length&&L.list.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint" style="align-self:center">📍 المكان:</span><button class="btn sm ${!P.loc?'p':''}" data-act="cntm-loc" data-v="">الكل <b>${L.list.length}</b></button>${LOCS.filter(l=>L.list.some(x=>locOf(x)===l.id)).map(l=>`<button class="btn sm ${P.loc===l.id?'p':''}" data-act="cntm-loc" data-v="${l.id}">${esc(l.name)} <b>${L.list.filter(x=>locOf(x)===l.id).length}</b></button>`).join('')}${L.list.some(x=>!locOf(x))?`<button class="btn sm ${P.loc==='__none'?'p':''}" data-act="cntm-loc" data-v="__none">من غير مكان <b>${L.list.filter(x=>!locOf(x)).length}</b></button>`:''}</div>`:''}
+        ${L.list.length?`<input type="search" id="cnt-q" placeholder="🔎 دوّر على صنف…" value="${esc(P.q||'')}" style="width:100%;margin-bottom:8px;font-size:15px" oninput="cntFilter(this.value)"><div id="cnt-q-none" class="hint" style="display:none;margin-bottom:8px">مفيش صنف بالاسم ده في جرد النهارده — لو عايز تجرده غيّر مجموعته لـ«أ» من ⚙ المجموعات</div><table class="gridcols"><thead><tr><th>الصنف</th><th>مج</th><th class="n">الدفتري دلوقتي</th><th class="n">الفعلي</th></tr></thead><tbody>${L.list.filter(locShown).map((x,i,A)=>(LOCS.length&&!P.loc&&(i===0||locOf(A[i-1])!==locOf(x))?`<tr><td colspan="4" style="background:#FFF6E8;font-weight:700;padding:6px 10px">📍 ${esc(locName(locOf(x)))}</td></tr>`:'')+row(x)).join('')}</tbody></table>`:'<div class="empty">مفيش أصناف للجرد النهارده</div>'}`}
     </div>
     <div class="foot">${P.edit?'':`<button class="btn" data-act="cnt-print">🖨 اطبع ورقة الجرد</button><button class="btn p" data-act="cnt-go">كمّل ← راجع الفروق</button>`}<button class="btn" data-close="1">قفل</button></div></div></div>`;
 }
@@ -12860,7 +12871,7 @@ function cntBind(){
   const d=$('#cnt-date'); if(d) d.onchange=()=>{ P.D=d.value; P.vals={}; ui.modal=cntModal(); render(); cntBind(); };
   document.querySelectorAll('[data-cntv]').forEach(i=>i.oninput=()=>{ P.vals[i.dataset.cntv]=i.value; cntDraftSave(P); });
   document.querySelectorAll('[data-cntp]').forEach(i=>i.oninput=()=>{ const [id,k]=i.dataset.cntp.split('|'); const it=item(id); if(!it) return; P.parts=P.parts||{}; const pv=(P.parts[id]=P.parts[id]||{}); pv[k]=i.value;
-    const t=cntPartsText(it,pv); if(t) P.vals[id]=t; else delete P.vals[id]; cntDraftSave(P); const tot=cntPartsTotal(it,pv); const h=document.querySelector(`[data-cnttot="${id}"]`); if(h) h.textContent=tot!=null?`= ${fmt(tot)} ${it.unit||''}`:''; });
+    const t=cntPartsText(it,pv); if(t) P.vals[id]=t; else delete P.vals[id]; cntDraftSave(P); const tot=cntPartsTotal(it,pv); const h=document.querySelector(`[data-cnttot="${id}"]`); if(h) h.textContent=tot!=null?`= ${fmt(tot)} ${it.unit||''}${cntSetsOf(pv)>1?' (المجموع)':''}`:''; });
   document.querySelectorAll('[data-cntg]').forEach(sl=>sl.onchange=async()=>{ S.cntGrp=S.cntGrp||{}; if(sl.value) S.cntGrp[sl.dataset.cntg]=sl.value; else delete S.cntGrp[sl.dataset.cntg]; await saveMain(); });
 }
 /* ================= 📋 جرد بعد الصرف — تلزق القايمة زي ما هي، والفرق يتسجل صح ================= */
@@ -15177,6 +15188,9 @@ async function _act(a,d){
     w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>جرد ${L.D}</title><style>body{font-family:Arial;padding:16px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:7px;font-size:14px}th{background:#eee}.g{width:34px;text-align:center}</style></head><body>
       <h2>ورقة جرد يوم ${L.D}</h2><p>اللي جرد: ____________ &nbsp; الوقت: ________</p>
       <table><tr><th>الصنف</th><th class="g">مج</th><th colspan="3">الفعلي (اكتب في كل خانة عددها)</th><th>ملاحظة</th></tr>${L.list.map(x=>{ const U=cntUnitsOf(x.it); return `<tr><td>${esc(x.it.name)}</td><td class="g">${x.g==='A'?'أ':x.g==='B'?'ب':'ج'}</td>${[0,1,2].map(i=>U[i]?`<td style="width:90px;vertical-align:top"><span style="font-size:11px;color:#666">${esc(U[i].u)}${U[i].f!==1?' ('+fmt(U[i].f)+')':''}</span></td>`:'<td style="width:90px;background:#f3f3f3"></td>').join('')}<td></td></tr>`;}).join('')}</table></body></html>`); w.document.close(); setTimeout(()=>w.print(),300); return; }
+  if(a==='cntm-loc'){ const P=ui.cnt; if(!P) return; P.loc=d.v||''; ui.modal=cntModal(); render(); cntBind(); return; }
+  if(a==='cnt-addset'){ const P=ui.cnt; if(!P) return; P.nsets=P.nsets||{}; const pv=(P.parts||{})[d.id]||{}; P.nsets[d.id]=Math.max(cntSetsOf(pv),P.nsets[d.id]||1)+1; ui.modal=cntModal(); render(); cntBind();
+    setTimeout(()=>{ const ins=document.querySelectorAll(`[data-cntp^="${d.id}|"]`); const last=ins[ins.length-1]; if(last){ last.scrollIntoView({block:'center'}); last.focus(); } },30); return; }
   if(a==='cnt-mid'){ const it=item(d.id); if(!it) return; const cur=(S.cntMid||{})[it.id]||{};
     const u=prompt(`وحدة تانية للجرد لـ«${it.name}» (زي: حبة، جالون، باكت، علبة)\nسيبها فاضية عشان تشيلها:`, cur.u||''); if(u===null) return;
     S.cntMid=S.cntMid||{}; if(!u.trim()){ delete S.cntMid[it.id]; await saveMain(); ui.modal=cntModal(); render(); cntBind(); return toast('اتشالت'); }
