@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '13-12 · 18:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '14-12 · 15:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -12813,8 +12813,8 @@ function cntSrvPush(P){ if(!DB.on||VIEWER) return; clearTimeout(_cntSrvT); const
   _cntSrvT=setTimeout(()=>{ sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'cntdraft:'+D,v}]}).catch(()=>{}); },1200); }
 async function cntSrvLoad(D){ try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.'+encodeURIComponent('cntdraft:'+D)+'&select=v',{prefer:'return=representation'}); const v=r&&r[0]&&r[0].v; return v&&!v.cleared?v:null; }catch(e){ return null; } }
 function cntDraftClear(D){ try{ localStorage.removeItem(cntDraftKey(D)); }catch(e){} clearTimeout(_cntSrvT); if(DB.on&&!VIEWER) sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'cntdraft:'+D,v:{cleared:true,at:new Date().toISOString()}}]}).catch(()=>{}); }
-function cntUnitsOf(it){ const U=[]; if(+it.packSize>0 && it.packUnit && unitKey(it.packUnit)!==unitKey(it.unit)) U.push({k:'p',u:it.packUnit,f:+it.packSize});
-  const m=(S.cntMid||{})[it.id]; if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); else if(!U.length&&nomPackOf(it)) U.push({k:'s',u:'كرتونة',f:nomPackOf(it)}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
+function cntUnitsOf(it){ const U=[]; if(+it.packSize>0 && +it.packSize!==1 && it.packUnit && unitKey(it.packUnit)!==unitKey(it.unit)) U.push({k:'p',u:it.packUnit,f:+it.packSize});
+  const m=(S.cntMid||{})[it.id]; const nm=nomPackOf(it); if(m&&m.u&&+m.f>0) U.push({k:'s',u:m.u,f:+m.f}); else if(nm&&!U.some(x=>Math.abs(x.f-nm)<1e-9)) U.push({k:'s',u:'كرتونة',f:nm}); U.push({k:'b',u:it.unit||'',f:1}); return U; }
 // أكتر من جزء لنفس الصنف (جزء فوق وجزء تحت): المفاتيح k و k@1 و k@2 … كلهم بيتجمعوا
 const cntSetsOf=pv=>{ let n=1; Object.keys(pv||{}).forEach(k=>{ const m=k.match(/@(\d+)$/); if(m) n=Math.max(n,+m[1]+1); }); return n; };
 function cntUnitInputs(it,P){ const U=cntUnitsOf(it); const pv=(P.parts||{})[it.id]||{};
