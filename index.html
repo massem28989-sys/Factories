@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '14-12 · 15:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '14-12 · 16:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -1536,6 +1536,15 @@ function viewUsers(){
     <div class="card"><div class="k">إنت داخل بـ</div><div class="v" style="font-size:14px">${AUTH?esc(AUTH.user.email):'من غير حساب'}</div>
       <div class="s">${PROFILE?(PROFILE.role==='owner'?'صاحب النظام':PROFILE.role==='viewer'?'متابع — عرض بس':'مدير'):'مالكش صلاحيات متسجلة'}</div></div>
   </div></div></div>
+  ${AUTH?`<div class="panel"><h2>🔑 حسابك (${esc(AUTH.user.email)})</h2><div class="pad">
+    <div class="hint" style="margin-bottom:8px;line-height:1.8">لو حد عرف إيميلك وكلمة السر: غيّر كلمة السر، وبعدها دوس «اطرد كل الأجهزة التانية» — أي جهاز تاني داخل بحسابك هيتقفل (خلال ساعة بالكتير) ومش هيعرف يدخل تاني من غير كلمة السر الجديدة.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+      <div style="flex:1;min-width:180px"><label class="f">كلمة السر الجديدة</label><input type="password" id="pw-new" autocomplete="new-password" style="width:100%"></div>
+      <div style="flex:1;min-width:180px"><label class="f">اكتبها تاني</label><input type="password" id="pw-new2" autocomplete="new-password" style="width:100%"></div>
+      <button class="btn p" data-act="pw-change">غيّر كلمة السر</button>
+    </div>
+    <button class="btn danger" data-act="kick-others" style="margin-top:12px">🚪 اطرد كل الأجهزة التانية من حسابي</button>
+  </div></div>`:''}
   ${tableMissing?`<div class="panel"><div class="pad"><div class="warnbar">جدول المستخدمين لسه مش موجود في القاعدة — شغّل <b>خطوة SQL رقم 1</b> الأول.</div></div></div>`:''}
   ${!isOwnerSession&&!tableMissing?`<div class="panel"><div class="pad"><div class="warnbar">لازم تكون داخل بحساب <b>صاحب النظام</b> عشان تضيف أو تعدّل مستخدمين.</div></div></div>`:''}
   <div class="panel">
@@ -14496,6 +14505,17 @@ async function _act(a,d){
     return render();
   }
   if(a==='logout'){ return authLogout(); }
+  if(a==='pw-change'){ const p1=($('#pw-new')||{}).value||'', p2=($('#pw-new2')||{}).value||'';
+    if(p1.length<8) return toast('كلمة السر لازم 8 حروف/أرقام على الأقل',1); if(p1!==p2) return toast('الكلمتين مش زي بعض',1);
+    try{ const tok=await authToken(); const r=await fetch(_authBase()+'/auth/v1/user',{method:'PUT',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({password:p1})});
+      const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.msg||j.error_description||j.message||('HTTP '+r.status));
+      $('#pw-new').value=''; $('#pw-new2').value='';
+      if(confirm('✓ كلمة السر اتغيرت.\n\nتطرد كل الأجهزة التانية الداخلة بحسابك دلوقتي؟ (موصى بيه)')) return act('kick-others',{silent:1});
+      return toast('✓ كلمة السر اتغيرت'); }catch(e){ return alert('ما اتغيرتش: '+e.message); } }
+  if(a==='kick-others'){ if(!d.silent&&!confirm('هتطرد أي جهاز تاني داخل بحسابك (الجهاز ده هيفضل داخل). تأكيد؟')) return;
+    try{ const tok=await authToken(); const r=await fetch(_authBase()+'/auth/v1/logout?scope=others',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+tok}});
+      if(!r.ok&&r.status!==204){ const j=await r.json().catch(()=>({})); throw new Error(j.msg||j.message||('HTTP '+r.status)); }
+      return alert('✓ كل الأجهزة التانية اتطردت.\nأي جهاز كان داخل هيتقفل أول ما جلسته تخلص (ساعة بالكتير)، ومش هيعرف يرجع من غير كلمة السر الجديدة.'); }catch(e){ return alert('ما اتنفذش: '+e.message); } }
   if(a==='login-screen'){ try{ sessionStorage.removeItem('fac_guest'); }catch(e){} return location.reload(); }
   if(a==='users-refresh'){ usersLoaded=false; return render(); }
   if(a==='chef-add'){ const em=(($('#chef-email')||{}).value||'').trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('اكتب إيميل صحيح',1);
