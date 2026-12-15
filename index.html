@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '15-12 · 18:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '15-12 · 18:25'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3964,7 +3964,7 @@ function koSetupView(branches){
         <td style="white-space:nowrap;text-align:end"><button class="btn sm ${KO.cfg.pins[b]?'':'p'}" data-act="ko-pin" data-b="${esc(b)}">${KO.cfg.pins[b]?'غيّر الباسورد':'اعمل باسورد'}</button>
         ${KO.cfg.pins[b]?`<button class="btn sm danger" data-act="ko-unpin" data-b="${esc(b)}">اقفل دخوله</button>`:''}</td></tr>`).join(''):'<tr><td class="empty">ضيف الفروع الأول من «+ فرع جديد»</td></tr>'}
     </tbody></table></div></div>
-  <div class="panel"><h2>الأصناف اللي بتظهر للفروع <em>${KO.sel.size} صنف</em><button class="btn sm" data-act="ko-hist" style="margin-inline-start:auto">🗂️ نسخ قديمة</button><button class="btn sm p" data-act="ko-items-save">حفظ الأصناف</button></h2>
+  <div class="panel"><h2>الأصناف اللي بتظهر للفروع <em>${KO.sel.size} صنف</em><button class="btn sm" data-act="ko-hist" style="margin-inline-start:auto">🗂️ نسخ قديمة</button><button class="btn sm" data-act="ko-items-xlsx">⬇️ Excel</button><button class="btn sm p" data-act="ko-items-save">حفظ الأصناف</button></h2>
     <div class="pad" style="padding-bottom:0"><div class="bar"><input type="text" class="grow" id="ko-q" placeholder="دور على صنف…" value="${esc(KO.q)}">
       <button class="btn sm" data-act="ko-sel-shown" data-v="1">حدد المعروض</button><button class="btn sm" data-act="ko-sel-shown" data-v="0">شيل المعروض</button></div>
       ${BL.length?`<div class="bar" style="margin-top:8px;flex-wrap:wrap;gap:6px"><span class="hint">اعرض:</span>
@@ -4002,6 +4002,17 @@ async function koAct(a,d){
   if(a==='ko-setup'){ KO.showSetup=!KO.showSetup; KO.sel=null; KO.udraft=null; KO.bdraft=null; KO.dbase=null; KO.bview='';
     if(KO.showSetup){ try{ KO.cfg=await koGetCfg(); }catch(e){} } return render(); }
   if(a==='ko-bview'){ KO.bview=d.v; return render(); }
+  if(a==='ko-items-xlsx'){ if(!window.XLSX) return toast('مكتبة Excel لسه ما اتحمّلتش — جرّب تاني بعد ثواني',1);
+    const BL=koBrands(); const sel=KO.sel||new Set(KO.cfg.items||[]); const bd=KO.bdraft||KO.cfg.itemBrands||{}; const ud=KO.udraft||KO.cfg.units||{};
+    const row=i=>{ const u=ud[i.id]||{}; return [i.name, i.cat||'', i.unit||'', u.unit||i.unit||'', u.size&&+u.size!==1?+u.size:1, +i.price||0]; };
+    const H=['الصنف','القسم','وحدة الكارت','وحدة الفرع','فيها كام','السعر'];
+    const byName=(a,b)=>a.name.localeCompare(b.name,'ar');
+    const G=[...BL.map(b=>({n:b.name,L:S.items.filter(i=>sel.has(i.id)&&bd[i.id]===b.id).sort(byName)})), {n:'مشترك',L:S.items.filter(i=>sel.has(i.id)&&!bd[i.id]).sort(byName)}];
+    const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
+    const add=(name,A)=>{ const ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:40},{wch:16},{wch:12},{wch:12},{wch:9},{wch:9},{wch:16}]; ws['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,ws,String(name).slice(0,31)); };
+    const all=[[...H,'يظهر لـ']]; G.forEach(g=>g.L.forEach(i=>all.push([...row(i), g.n==='مشترك'?'الاتنين (مشترك)':g.n+' بس'])));
+    add('الكل',all); G.forEach(g=>{ if(g.L.length) add(g.n,[H,...g.L.map(row)]); });
+    XLSX.writeFile(wb,`أصناف-الفروع-${today()}.xlsx`); return toast(`اتنزّل الشيت — ${G.map(g=>g.n+' '+g.L.length).join(' · ')} ✓`); }
   if(a==='ko-brand-shown'){ const q=KO.q.trim().toLowerCase(); const ids=[...document.querySelectorAll('[data-kob]')].map(x=>x.dataset.kob);
     ids.forEach(id=>{ if(d.v) KO.bdraft[id]=d.v; else delete KO.bdraft[id]; KO.sel.add(id); }); toast(`${ids.length} صنف اتعلّم ${d.v?'لـ'+(koBrand(d.v)||{}).name+' بس':'مشترك'} — متنساش «حفظ الأصناف»`); return render(); }
   if(a==='ko-copy'){ try{ await navigator.clipboard.writeText(koLink()); toast('الرابط اتنسخ — ابعته لكل الفروع'); }catch(e){ prompt('انسخ الرابط:',koLink()); } return; }
