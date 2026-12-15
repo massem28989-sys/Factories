@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '14-12 · 16:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '15-12 · 18:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -3977,12 +3977,18 @@ function koSetupView(branches){
         <button class="btn sm" data-act="ko-brand-shown" data-v="">مشترك</button></div>`:''}</div>
     <div class="cattabs">${cats.map(c=>`<button class="cattab ${KO.cat===c?'on':''}" data-act="ko-cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="hint" style="margin:0 14px 8px;line-height:1.7">«وحدة الفرع»: الوحدة اللي الفرع بيطلب بيها (زي علبة أو صينية أو كرتونة) و«فيها كام»: كام وحدة من وحدة الكارت. الكارت نفسه ما بيتغيرش — المنصرف بيتسجل بوحدة الكارت تلقائي. سيبها فاضية لو الفرع هيطلب بوحدة الكارت.</div>
-    <div class="tblwrap"><table><thead><tr><th></th><th>الصنف</th>${BL.length?'<th>يظهر لفروع</th>':''}<th>وحدة الكارت</th><th>وحدة الفرع</th><th>فيها كام</th></tr></thead><tbody>${shown.map(i=>{ const u=KO.udraft[i.id]||{}; return `<tr><td style="width:34px"><input type="checkbox" data-koitem="${i.id}" ${KO.sel.has(i.id)?'checked':''}></td>
+    <div class="tblwrap"><table><thead><tr><th></th><th>الصنف</th>${BL.length?'<th>يظهر لفروع</th>':''}<th>وحدة الكارت</th><th>وحدة الفرع</th><th>فيها كام</th></tr></thead><tbody>${(()=>{ const row=i=>{ const u=KO.udraft[i.id]||{}; return `<tr><td style="width:34px"><input type="checkbox" data-koitem="${i.id}" ${KO.sel.has(i.id)?'checked':''}></td>
       <td>${esc(i.name)}<div class="hint">${esc(i.cat)}</div></td>
       ${BL.length?`<td><select data-kob="${i.id}" style="min-width:120px"><option value="">الاتنين (مشترك)</option>${BL.map(b=>`<option value="${b.id}" ${KO.bdraft[i.id]===b.id?'selected':''}>${esc(b.name)} بس</option>`).join('')}</select></td>`:''}
       <td class="hint">${esc(i.unit)}</td>
       <td><input type="text" data-kou="${i.id}" value="${esc(u.unit||'')}" placeholder="${esc(i.unit)}" style="width:100px"></td>
-      <td style="white-space:nowrap"><input type="number" min="0" step="any" data-kos="${i.id}" value="${u.size&&+u.size!==1?u.size:''}" placeholder="1" style="width:70px;text-align:center"> <span class="hint">${esc(i.unit)}</span></td></tr>`; }).join('')}</tbody></table></div></div>`;
+      <td style="white-space:nowrap"><input type="number" min="0" step="any" data-kos="${i.id}" value="${u.size&&+u.size!==1?u.size:''}" placeholder="1" style="width:70px;text-align:center"> <span class="hint">${esc(i.unit)}</span></td></tr>`; };
+      if(!BL.length||(KO.bview&&KO.bview!=='__sel')) return shown.map(row).join('');
+      const hd=(t,n,c)=>`<tr><td colspan="6" style="background:${c};font-weight:700;font-size:15px;padding:9px 12px">${t} <span class="hint">(${n})</span></td></tr>`;
+      const G=[...BL.map(b=>({t:esc(b.name),c:'#FFF1E6',L:shown.filter(i=>KO.sel.has(i.id)&&KO.bdraft[i.id]===b.id)})),
+        {t:'🤝 مشترك (الاتنين)',c:'#EEF5FF',L:shown.filter(i=>KO.sel.has(i.id)&&!KO.bdraft[i.id])},
+        {t:'مش ظاهر للفروع',c:'#F4F4F4',L:shown.filter(i=>!KO.sel.has(i.id))}];
+      return G.filter(g=>g.L.length).map(g=>hd(g.t,g.L.length,g.c)+g.L.map(row).join('')).join(''); })()}</tbody></table></div></div>`;
 }
 function cats_ko(){ return ['الكل',...new Set(S.items.map(i=>i.cat).filter(Boolean))]; }
 async function koAct(a,d){
