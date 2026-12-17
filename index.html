@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '15-12 · 18:25'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '17-12 · 21:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -5990,7 +5990,7 @@ async function decideFactoryShortageReport(id, decision){
   const grp=(BO.shortages||[]).find(r=>(r.dupIds||[r.id]).includes(id)); const ids=grp&&grp.dupIds?grp.dupIds:[id];
   _decLocal(BO.shortages, ids, decision); BO.shortagesCount=(BO.shortages||[]).filter(r=>r.status==='pending').length;
   ids.forEach(x=>_DEC_Q.shortage.pend.set(x, decision));
-  toast(decision==='resolved' ? 'اتعلّم البلاغ إنه اتحل ✓' : 'اترفض البلاغ'); render();
+  if(decision!=='pending') toast(decision==='resolved' ? 'اتعلّم البلاغ إنه اتحل ✓' : 'اترفض البلاغ'); render();
   _decFlush('shortage');
 }
 
@@ -6441,7 +6441,7 @@ function viewBranchOrders(){
           <td><span class="chip ${cls}">${labels[r.status]||r.status}</span></td>
           <td style="white-space:nowrap">${r.status==='pending'?`
             <button class="btn sm g" data-act="fs-resolve" data-fsid="${r.id}">اتحل</button>
-            <button class="btn sm danger" data-act="fs-decide" data-fsid="${r.id}" data-fsdecision="rejected">رفض</button>`:''}</td>
+            <button class="btn sm danger" data-act="fs-decide" data-fsid="${r.id}" data-fsdecision="rejected">رفض</button>`:(isOwner()?`<button class="btn sm" data-act="fs-undo" data-fsid="${r.id}" title="يرجّع البلاغ «محتاج مراجعة» ويرجّع الصرف زي ما كان قبل ما يتحل">↩ رجّعه</button>`:'')}</td>
         </tr>`;
       }).join('') : `<tr><td colspan="7" class="empty">مفيش بلاغات نواقص من الفروع</td></tr>`}</tbody>
     </table></div>
@@ -15120,6 +15120,24 @@ async function _act(a,d){
       if(nd.length){ alert(`⛔ طلبية ${r.branch} يوم ${D} لسه ما اتصرفتش على السيستم في:\n${nd.slice(0,8).map(it=>'• '+boLabel(it.name)).join('\n')}\n\nاصرف الطلبية الأول من «طلبيات الفروع»، وبعدين ارجع حل البلاغ — عشان الصرف يتعدل على اللي الفرع استلمه، مش يتسجل مرتين.`); return; } }
     if(!plan.length){ if(!confirm(`مفيش حاجة تتعدل في الصرف${skip.length?` (${skip.join('، ')})`:''} — الصرف المتسجل مطابق للي الفرع استلمه.\n\nأعلّم البلاغ «اتحل»؟`)) return; return decideFactoryShortageReport(r.id,'resolved'); }
     BO.fsPick={id:r.id, plan, skip, ok:plan.map(()=>true)}; ui.modal=fsPickModal(); return render(); }
+  if(a==='fs-undo'){ if(!isOwner()) return toast('للمالك بس',1); const r=(BO.shortages||[]).find(x=>String(x.id)===String(d.fsid)); if(!r) return;
+    const D=r.date; const plan=[];
+    if(r.status==='resolved') for(const it of (r.items||[])){ const m=findMatchingLocalItem(it.name); if(!m) continue;
+      const cur=boDispTotal(r.branch, m.id, D); const sent=+it.sentQty||0, rec=+it.receivedQty||0;
+      const cf = rec>0 && cur>0 ? cur/rec : (convFactorOf(it.name)||1); const target=n2(sent*cf), diff=n2(target-cur);
+      if(Math.abs(diff)>=0.005) plan.push({it,m,cur,target,diff}); }
+    if(!confirm(`↩ ترجيع بلاغ ${r.branch} يوم ${D} لـ«محتاج مراجعة»؟\n\n${plan.length?'الصرف هيرجع زي ما كان قبل ما البلاغ يتحل:\n'+plan.map(x=>`• ${boLabel(x.it.name)}: ${fmt(x.cur)} ← ${fmt(x.target)}`).join('\n'):'مفيش صرف هيتغير (البلاغ ما غيّرش الصرف).'}\n\nتأكيد؟`)) return;
+    if(plan.length){ const g=await guardBulk('ترجيع بلاغ فرق '+r.branch+' — '+D); if(!g) return;
+      for(const x of plan){
+        if(x.diff<0){ let need=-x.diff; const mv=S.moves.filter(m=>m.dir==='out'&&m.reason==='صرف للفروع'&&m.party===r.branch&&m.itemId===x.m.id&&m.date===D).reverse();
+          for(const m of mv){ if(need<=0.0001) break; if(m.qty<=need+0.0001){ need=r4(need-m.qty); DELETED_MOVE_IDS.add(m.id); S.moves=S.moves.filter(z=>z.id!==m.id); } else { m.qty=r4(m.qty-need); need=0; } }
+          prodRelease(x.m.id, D, r4(-x.diff-need)); }
+        else dispenseOut(x.m.id, x.diff, D, r.branch, 'صرف للفروع', true); }
+      await saveTx();
+      for(const x of plan){ try{ await boSyncDispenseToOrder(r.branch, x.m.id, D); }catch(e){} }
+      await logOp(g, plan.map(x=>`↩ ${boLabel(x.it.name)} ${fmt(x.cur)}←${fmt(x.target)}`).join('، ')); }
+    try{ await fsRejLoad(); (r.items||[]).forEach(it=>delete FS_REJ[fsRejKey(r,it.name)]); await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'fs_rej',v:FS_REJ}]}); }catch(e){}
+    await decideFactoryShortageReport(r.id,'pending'); toast(`↩ البلاغ رجع «محتاج مراجعة»${plan.length?` والصرف رجع زي ما كان (${plan.length} صنف)`:''}`); return render(); }
   if(a==='fs-pick'){ const P=BO.fsPick; if(!P) return; P.ok[+d.i]=d.v==='1'; ui.modal=fsPickModal(); return render(); }
   if(a==='fs-apply'){ const P=BO.fsPick; if(!P) return; const r=(BO.shortages||[]).find(x=>String(x.id)===String(P.id)); if(!r) return;
     const D=r.date; const plan=P.plan.filter((x,k)=>P.ok[k]); const rej=P.plan.filter((x,k)=>!P.ok[k]);
