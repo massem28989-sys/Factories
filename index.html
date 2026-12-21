@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 15:30'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 15:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7153,7 +7153,7 @@ function mcEditView(){ const d=MC.draft; const c=mcCost(d); const pct=+d.sell>0?
     <div class="foot" style="display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn p" data-act="mc-save">حفظ</button><button class="btn" data-act="mc-copy" data-id="${esc(d.id)}" ${d._new?'disabled':''}>نسخة منه</button><button class="btn" data-act="mc-back">إلغاء</button>${!d._new?`<button class="btn danger" data-act="mc-del" style="margin-inline-start:auto">حذف المنتج</button>`:''}</div></div>`; }
 
 function mcPricesView(){ const D=MC.data; const used=new Map();
-  (D.products||[]).forEach(p=>(p.lines||[]).forEach(l=>{ const k=mcKey(l.n); const e=used.get(k)||{n:l.n, u:l.u, cnt:0, s:l.s, l}; e.cnt++; used.set(k,e); }));
+  (D.products||[]).forEach(p=>(p.lines||[]).forEach(l=>{ const k=mcKey(l.n); const e=used.get(k)||{n:l.n, u:l.u, cnt:0, s:l.s, l, ps:[]}; e.cnt++; if(!e.ps.includes(p.name)) e.ps.push(p.name); used.set(k,e); }));
   const rows=[...used.values()].map(e=>({...e, src:mcPrice({...e.l, op:0}), all:mcSources(e.n)})).sort((a,b)=>(!!a.src-!!b.src)||a.n.localeCompare(b.n,'ar'));
   const miss=rows.filter(r=>!r.src).length;
   return `<div class="panel"><h2>💲 الأسعار ومصادرها <em>${rows.length} صنف · ${miss} من غير سعر</em>
@@ -7164,7 +7164,7 @@ function mcPricesView(){ const D=MC.data; const used=new Map();
       <datalist id="mc-names">${mcNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <div class="tblwrap"><table><thead><tr><th>الصنف (زي ما هو في الريسبي)</th><th class="n">داخل في</th><th class="n">السعر</th><th>المصدر</th><th>اربطه بـ</th><th>أو سعر ثابت</th></tr></thead><tbody>
       ${rows.map(r=>{ const k=mcKey(r.n); const al=(D.alias||{})[k]||'';
-        return `<tr${!r.src?' style="background:#FDF4F4"':''}><td>${esc(r.n)} <span class="hint">${r.s==='p'?'تعبئة':''}</span></td><td class="n">${r.cnt}</td>
+        return `<tr${!r.src?' style="background:#FDF4F4"':''}><td>${esc(r.n)} <span class="hint">${r.s==='p'?'تعبئة':''}</span><div class="hint" style="font-size:11px" title="${esc(r.ps.join('، '))}">في: ${esc(r.ps.slice(0,3).join('، '))}${r.ps.length>3?` +${r.ps.length-3}`:''}</div></td><td class="n">${r.cnt}</td>
           <td class="n">${r.src?fmtP(r.src.p)+' / '+esc(r.src.u||r.u||''):'—'}</td>
           <td>${r.src?`<span class="chip ${r.src.old?'a':'g'}" style="padding:1px 6px">${esc(r.src.kind)}</span> ${r.src.at&&r.src.at!==today()?`<span class="hint">${esc(r.src.at)}</span>`:''}${r.src.nm&&mcKey(r.src.nm)!==k?`<div class="hint">← ${esc(r.src.nm)}</div>`:''}`:'<span class="chip r" style="padding:1px 6px">من غير سعر</span>'}</td>
           <td><input type="text" list="mc-names" data-mcalias="${esc(k)}" value="${esc(al?((mcRefSource(al)||{}).nm||(mcRefSource(al)||{}).prod?.name||''):'')}" placeholder="اختار من القايمة…" style="width:220px"></td>
