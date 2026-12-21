@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 16:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 16:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7169,6 +7169,9 @@ function mcSuggest(name, sec){ const A=mcToks(name); if(!A.length) return []; co
   ((MC.data||{}).products||[]).filter(p=>+p.yield>0).forEach(p=>add(p.name,'p:'+p.id,0,p.yu||'','وصفة'));
   const seen=new Set(); return cands.sort((a,b)=>b.sc-a.sc).filter(c=>{ const k=mcKey(c.nm); if(seen.has(k)) return false; seen.add(k); return c.sc>=0.34; }).slice(0,3); }
 function mcStrong(name, sec){ const S2=mcSuggest(name, sec); if(!S2.length) return null; const a=S2[0]; if(a.sc<0.75||a.hb<0.6) return null; if(S2[1] && S2[1].sc>=a.sc-0.1) return null; return a; }
+function mcRefOfName(nm){ if(!nm) return ''; const k=mcKey(nm); const pr=(MC.data.products||[]).find(p=>mcKey(p.name)===k); if(pr) return 'p:'+pr.id;
+  const c=(MC.cat||[]).find(x=>mcKey(x.name)===k); if(c) return 'c:'+c.name; const it=(S.items||[]).find(x=>mcKey(x.name)===k); if(it) return 'f:'+it.id;
+  if(((MC.data.prices||{})[k])) return 'm:'+k; return null; }
 function mcPricesView(){ const D=MC.data; const used=new Map();
   (D.products||[]).forEach(p=>(p.lines||[]).forEach(l=>{ const k=mcKey(l.n); const e=used.get(k)||{n:l.n, u:l.u, cnt:0, s:l.s, l, ps:[]}; e.cnt++; if(!e.ps.includes(p.name)) e.ps.push(p.name); used.set(k,e); }));
   const rows=[...used.values()].map(e=>({...e, src:mcPrice({...e.l, op:0}), all:mcSources(e.n)})).sort((a,b)=>(!!a.src-!!b.src)||a.n.localeCompare(b.n,'ar'));
@@ -7193,7 +7196,7 @@ function mcPricesView(){ const D=MC.data; const used=new Map();
             ${sug.length?`<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px"><span class="hint" style="font-size:11px">يمكن يكون:</span>${sug.map(x=>`<button class="btn sm" style="text-align:start;white-space:normal;line-height:1.4" data-act="mc-link" data-k="${esc(k)}" data-ref="${esc(x.ref)}">✓ ${esc(x.nm)} <span class="hint">· ${x.p>0?fmtP(x.p)+' / '+esc(x.u):esc(x.kind)}</span></button>`).join('')}</div>`:(!r.src?'<div class="hint" style="font-size:11px;margin-top:4px">مالقيتش حاجة شبهه — اكتب جزء من اسمه أو حط سعر ثابت</div>':'')}</td>
           <td><input type="number" step="any" min="0" data-mcfix="${esc(k)}" data-n="${esc(r.n)}" data-u="${esc(r.u||'')}" value="${(D.prices||{})[k]&&(D.prices||{})[k].src==='سعر ثابت'?esc(String(D.prices[k].p)):''}" placeholder="—" style="width:80px"></td></tr>`; }).join('')}
       </tbody></table></div>
-      <div style="margin-top:10px"><button class="btn p" data-act="mc-prices-save">حفظ الربط والأسعار</button></div>
+      <div class="hint" style="margin-top:10px">أي اختيار أو سعر بيتحفظ لوحده أول ما تختاره.</div>
     </div></div>`; }
 
 function mcReadDraft(){ const d=MC.draft; if(!d) return; const g=id=>document.getElementById(id);
@@ -7225,9 +7228,18 @@ function mcPatch(){ const d=MC.draft; if(!d) return; mcReadDraft(); const c=mcCo
   set('mc-t-pct', +d.sell>0?Math.round(c.total/d.sell*1000)/10+'%':'—'); MC_PCTS.forEach((x,j)=>set('mc-sg-'+j, fmt(c.total/x))); }
 document.addEventListener('input', e=>{ const t=e.target; if(!t||!t.dataset) return;
   if(t.id==='mc-q'){ MC.q=t.value; const pos=t.selectionStart; render(); const n=document.getElementById('mc-q'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } return; }
+  if(t.dataset.mcalias!==undefined && (e.inputType==='insertReplacementText'||e.inputType===undefined) && t.value && mcRefOfName(t.value.trim())){ t.blur(); return; }
   if((t.dataset.mcf && t.dataset.mcf!=='n') || t.id==='mc-sell' || t.id==='mc-yield') mcPatch(); });
 document.addEventListener('change', async e=>{ const t=e.target; if(!t) return;
   if(t.dataset && t.dataset.mcf==='n'){ mcReadDraft(); render(); return; }
+  // الربط والسعر الثابت بيتحفظوا أول ما تختار — من غير زرار حفظ
+  if(t.dataset && t.dataset.mcalias!==undefined){ if(VIEWER) return toast(VIEWER_MSG,1); const k=t.dataset.mcalias, nm=t.value.trim(); const ref=mcRefOfName(nm);
+    if(nm && ref===null) return toast('مش لاقي «'+nm+'» — اختاره من القايمة اللي بتظهر وانت بتكتب',1);
+    try{ await mcSave(cur=>{ cur.alias=cur.alias||{}; if(ref){ cur.alias[k]=ref; if(cur.prices&&cur.prices[k]&&cur.prices[k].src==='سعر ثابت') delete cur.prices[k]; } else delete cur.alias[k]; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
+    MC.justLinked=MC.justLinked||new Set(); MC.justLinked.add(k); toast(ref?'✓ اتربط بـ «'+nm+'»':'اتشال الربط'); render(); return; }
+  if(t.dataset && t.dataset.mcfix!==undefined){ if(VIEWER) return toast(VIEWER_MSG,1); const k=t.dataset.mcfix, v=+t.value;
+    try{ await mcSave(cur=>{ cur.alias=cur.alias||{}; cur.prices=cur.prices||{}; if(v>0){ cur.prices[k]={n:t.dataset.n, p:v, u:t.dataset.u||'', at:today(), src:'سعر ثابت'}; cur.alias[k]='m:'+k; } else { if(cur.prices[k]&&cur.prices[k].src==='سعر ثابت') delete cur.prices[k]; if(cur.alias[k]==='m:'+k) delete cur.alias[k]; } }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
+    MC.justLinked=MC.justLinked||new Set(); MC.justLinked.add(k); toast(v>0?'✓ اتحفظ السعر الثابت':'اتشال السعر الثابت'); render(); return; }
   if(t.id==='mc-pfile' && t.files && t.files[0]){ const f=t.files[0]; let rows; try{ rows=await mcReadPriceFile(f); }catch(err){ return toast('الملف ما اتقريش: '+err.message,1); }
     if(!rows.length) return toast('مالقيتش أسعار في الملف — لازم عمود اسم وعمود سعر',1);
     const usedK=new Set(); (MC.data.products||[]).forEach(p=>(p.lines||[]).forEach(l=>usedK.add(mcKey(l.n))));
