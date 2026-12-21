@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 13:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 14:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8041,7 +8041,8 @@ function itemModal(it){
         </div>
       </div>`; })():''}
     </div>
-    ${it&&BRANCH_APP&&BO.catalog?(()=>{ const c=(BO.catalog||[]).find(x=>x.name===it.name); if(!c||!c.unit||normUnit(c.unit)===normUnit(it.unit)||(it.packUnit&&normUnit(c.unit)===normUnit(it.packUnit))) return '';
+    ${it&&BRANCH_APP?(()=>{ if(!BO.catalog){ if(!BO._catLoading){ BO._catLoading=true; boLoadCatalog().then(()=>{ BO._catLoading=false; if(ui.modal&&document.querySelector('#f-name')&&item(it.id)){ ui.modal=itemModal(item(it.id)); render(); } }); } return ''; }
+      const c=(BO.catalog||[]).find(x=>boCatMatch(x,it)&&x.unit&&normUnit(x.unit)!==normUnit(it.unit)); if(!c||(it.packUnit&&normUnit(c.unit)===normUnit(it.packUnit))) return '';
       return `<div style="margin:0 16px 12px;padding:10px 12px;border:1px solid #F3D9A4;background:#FFF8EA;border-radius:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>⚠ عند الفروع الصنف ده لسه متسجل بالـ<b>${esc(c.unit)}</b>، والمصنع بالـ<b>${esc(it.unit)}</b>.</span><button class="btn sm p" data-act="item-cat-unit" data-id="${e.id}">خليه ${esc(it.unit)} عند الفروع</button></div>`; })():''}
     <div class="foot"><button class="btn p" data-act="save-item" data-id="${e.id}">حفظ</button>
       <button class="btn" data-close="1">إلغاء</button>
@@ -12137,7 +12138,7 @@ function boAddableItems(){ const map=new Map(); boAllItems().forEach(it=>map.set
   if(BO.catalog){ const norm=t=>String(t||'').trim().toLowerCase(); const mapped=new Set(Object.values(S.boMap||{})); const have=new Set([...map.keys()].map(norm));
     (S.items||[]).forEach(it=>{ if(!it || !it.name || have.has(norm(it.name)) || mapped.has(it.id) || isUntracked(it.id)) return; map.set(it.name,{name:it.name, unit:it.unit||'', fac:true}); }); }
   return [...map.values()]; }
-function boUnitOf(n){ for(const o of BO.orders){ const f=(o.items||[]).find(x=>x.name===n); if(f&&f.unit) return f.unit; } const c=(BO.catalog||[]).find(x=>x.name===n); if(c&&c.unit) return c.unit; const it=(S.items||[]).find(x=>x.name===n); return it?it.unit||'':''; }
+function boUnitOf(n){ { const c=(BO.catalog||[]).find(x=>x.name===n); if(c&&c.unit) return c.unit; } for(const o of BO.orders){ const f=(o.items||[]).find(x=>x.name===n); if(f&&f.unit) return f.unit; } const it=(S.items||[]).find(x=>x.name===n); return it?it.unit||'':''; }
 // صنف من المصنع اتضاف لطلبية فرع ومش موجود في كتالوج الفروع: نضيفه للكتالوج (بسعر تكلفة المصنع) عشان الفروع تقدر تطلبه وتجرده بعد كده
 async function boEnsureInCatalog(n){
   if((BO.catalog||[]).some(c=>c.name===n)) return false; const it=(S.items||[]).find(x=>x.name===n); if(!it) return false;
@@ -12145,10 +12146,12 @@ async function boEnsureInCatalog(n){
     cat.push({name:it.name, unit:it.unit||'', price:n2(+it.price||0), category:'منتجات المصنع', priceFrom:'factory', priceAt:today()});
     const ok=await faroojSet('inv_catalog:items', JSON.stringify(cat)); if(ok){ await boLoadCatalog(true); toast(`«${n}» اتضاف كمان لكتالوج الفروع — يقدروا يطلبوه من بكرة`); } return !!ok; }catch(e){ return false; } }
 // الصنف اتغيرت وحدته في المصنع (لتر ← كيلو مثلًا): نغيّر وحدته وسعره في كتالوج الفروع كمان، عشان الطلبيات الجديدة تيجي بالوحدة الجديدة
-async function boCatalogConvert(name, oldUnit, newUnit, f, newPrice){
-  if(!BRANCH_APP || !(f>0)) return 0;
+// أسماء الصنف في كتالوج الفروع (ممكن الفرع يسميه اسم تاني ومتربط بالصنف ده)
+function boCatMatch(c, it){ if(!c||!c.name||!it) return false; if(c.name===it.name) return true; try{ const m=findMatchingLocalItem(c.name); return !!m && m.id===it.id; }catch(e){ return false; } }
+async function boCatalogConvert(it, oldUnit, newUnit, f, newPrice){
+  if(!BRANCH_APP || !(f>0) || !it) return 0;
   const cat=JSON.parse(await faroojGet('inv_catalog:items')||'[]'); let n=0;
-  for(const c of cat){ if(!c || c.name!==name) continue; if(normUnit(c.unit)!==normUnit(oldUnit)) continue;
+  for(const c of cat){ if(!boCatMatch(c,it)) continue; if(normUnit(c.unit)!==normUnit(oldUnit)) continue;
     c.unit=newUnit; c.price = c.priceFrom==='factory' ? n2(+newPrice||0) : p6((+c.price||0)/f); c.unitFrom=oldUnit; c.unitConv=f; c.unitAt=today(); n++; }
   if(!n) return 0; const ok=await faroojSet('inv_catalog:items', JSON.stringify(cat)); if(!ok) throw new Error('save');
   await boLoadCatalog(true); return n; }
@@ -15270,7 +15273,7 @@ async function _act(a,d){
   if(a==='bo-edit-br'){ BO.editBranch=d.v; render(); try{ document.querySelector('.ed-list').scrollIntoView({block:'nearest'}); }catch(e){} return; }
   if(a==='bo-edit-add'){ const o=BO.orders[+d.oi]; const n=($('#ed-add-item')||{}).value, q=+(($('#ed-add-qty')||{}).value||0);
     if(!o||!n) return; if(!(q>0)) return toast('اكتب الكمية الأول',1);
-    let unit=(BO.totals[n]||{}).unit||boUnitOf(n); o.items=o.items||[]; const ex=o.items.find(x=>x.name===n); if(ex) ex.qty=n2(q); else o.items.push({name:n,unit,qty:n2(q)});
+    let unit=boUnitOf(n)||(BO.totals[n]||{}).unit; o.items=o.items||[]; const ex=o.items.find(x=>x.name===n); if(ex) ex.qty=n2(q); else o.items.push({name:n,unit,qty:n2(q)});
     const ok=await boSaveOrder(o); if(!ok){ o.items=o.items.filter(x=>x!==ex&&!(x.name===n&&!ex)); } else { toast(`اتضاف "${boLabel(n)}" لطلبية ${o.branch}`); await boEnsureInCatalog(n); } return render(); }
   if(a==='hc-open'){ ui.hcOpen=true; HC_CACHE.k=''; ui.modal=healthModal(); return render(); }
   if(a==='cnt-open'){ ui.cnt=ui.cnt&&ui.cnt.D===today()?ui.cnt:{D:today(),edit:false,vals:{}}; ui.modal=cntModal(); render(); cntBind(); return; }
@@ -15857,9 +15860,9 @@ async function _act(a,d){
     try{ localStorage.setItem(driftAckKey(),JSON.stringify(ack)); }catch(e){}
     return render();
   }
-  if(a==='item-cat-unit'){ const it=item(d.id); if(!it) return; const c=(BO.catalog||[]).find(x=>x.name===it.name); if(!c) return;
+  if(a==='item-cat-unit'){ const it=item(d.id); if(!it) return; const c=(BO.catalog||[]).find(x=>boCatMatch(x,it)&&normUnit(x.unit)!==normUnit(it.unit)); if(!c) return;
     const v=prompt(`«${it.name}»\n\nالفروع بتطلبه بالـ${c.unit}، والمصنع بقى بالـ${it.unit}.\n\n1 ${c.unit} = كام ${it.unit}؟`, ''); if(v==null) return; const f=+v; if(!(f>0)) return toast('اكتب رقم صحيح',1);
-    try{ const k=await boCatalogConvert(it.name, c.unit, it.unit, f, it.price); toast(k?`✓ الفروع هتطلبه بالـ${it.unit} من دلوقتي`:'مفيش حاجة اتغيرت',k?0:1); }catch(e){ return toast('ما اتحفظش في كتالوج الفروع — جرّب تاني',1); }
+    try{ const k=await boCatalogConvert(it, c.unit, it.unit, f, it.price); toast(k?`✓ الفروع هتطلبه بالـ${it.unit} من دلوقتي`:'مفيش حاجة اتغيرت',k?0:1); }catch(e){ return toast('ما اتحفظش في كتالوج الفروع — جرّب تاني',1); }
     ui.modal=itemModal(it); return render(); }
   if(a==='save-item'){
     const name=$('#f-name').value.trim(); if(!name) return toast('اكتب اسم الصنف',1);
@@ -15880,7 +15883,7 @@ async function _act(a,d){
           // 🔀 معاملات الخامات البديلة: البديل اتحول ← معامله يتضرب في f، الأساسي اتحول ← معاملات بدايله تتقسم على f
           try{ await ingAltsLoad(); let ch=false; for(const [pid,L] of Object.entries(ING_ALTS||{})){ for(const x of (L||[])){ if(x.id===cur.id){ x.f=p6((+x.f||1)*f); ch=true; } else if(pid===cur.id){ x.f=p6((+x.f||1)/f); ch=true; } } }
             if(ch) await ingAltsSave(); }catch(e){ toast('⚠ الوحدة اتحولت، بس معامل الخامة البديلة ما اتحدّثش — عدّله من «🔀 خامات بديلة»',1); }
-          if(BRANCH_APP){ try{ const k=await boCatalogConvert(cur.name, oldU, rec.unit, f, cur.price); if(k) setTimeout(()=>toast(`وكمان في كتالوج الفروع بقى بالـ${rec.unit} — الطلبيات الجديدة هتيجي بيه`),1500); }catch(e){ setTimeout(()=>toast('⚠ كتالوج الفروع ما اتحدّثش — افتح الصنف ودوس «خليه '+rec.unit+' عند الفروع»',1),1500); } }
+          if(BRANCH_APP){ try{ const k=await boCatalogConvert(cur, oldU, rec.unit, f, cur.price); if(k) setTimeout(()=>toast(`وكمان في كتالوج الفروع بقى بالـ${rec.unit} — الطلبيات الجديدة هتيجي بيه`),1500); }catch(e){ setTimeout(()=>toast('⚠ كتالوج الفروع ما اتحدّثش — افتح الصنف ودوس «خليه '+rec.unit+' عند الفروع»',1),1500); } }
         } else if(!confirm(`غيرت الوحدة من "${cur.unit}" لـ "${rec.unit}" من غير ما تكتب التحويل.\n\nالكمية والسعر هيفضلوا زي ما هما، فقيمة الصنف ممكن تتغير.\n\nتكمل كده؟`)) return;
       }
       if(!converted) Object.assign(cur,rec);
