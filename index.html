@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 21:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 21:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7089,7 +7089,8 @@ const MC_PCTS=[0.2,0.25,0.3,0.35,0.4,0.45];
 function mcNames(){ const s=new Set(); (MC.cat||[]).forEach(c=>s.add(c.name)); (S.items||[]).forEach(i=>s.add(i.name)); Object.values((MC.data||{}).prices||{}).forEach(p=>p&&p.n&&s.add(p.n)); ((MC.data||{}).products||[]).forEach(p=>s.add(p.name)); return [...s].sort((a,b)=>a.localeCompare(b,'ar')); }
 
 const MC_FIXES=[{id:'rev-2026-12-21', file:'menu-fix-2026-12-21.json', txt:'<b>تصحيحات مراجعة النسخة الاحتياطية</b> — ربط 9 خامات بالصنف الصح وتحويل 12 خامة من الكرتونة/الباكت/السطل للحبة أو الكيلو (بيبسي، الخبز، البطاطا، الكاتشب، الكعك، المخللات، الزبدة، المايونيز، التورتيلا، الفروج الكامل).'},
-  {id:'inv-2026-11-30', file:'menu-fix-inv-2026-11-30.json', txt:'<b>أسعار التعبئة من جرد المخزن الرئيسي 30-11-2026</b> — 30 صنف تعبئة بآخر تكلفة (بدل أسعار 08-2026)، منهم 9 اسمهم مختلف اتربطوا، والجوانتي والمناديل والأكياس بالكيلو اتحولوا للحبة.'}];
+  {id:'inv-2026-11-30', file:'menu-fix-inv-2026-11-30.json', txt:'<b>أسعار التعبئة من جرد المخزن الرئيسي 30-11-2026</b> — 30 صنف تعبئة بآخر تكلفة (بدل أسعار 08-2026)، منهم 9 اسمهم مختلف اتربطوا، والجوانتي والمناديل والأكياس بالكيلو اتحولوا للحبة.'},
+  {id:'cat-2026-12-21', file:'menu-fix-cat-2026-12-21.json', txt:'<b>آخر 6 أصناف تعبئة من كتالوج الفروع</b> — سليف الوجبة، كيس الشوي الصغير، استيكر عبودي، وورق الساندوتش الأحمر والذهبي (200 ورقة في الكيلو) والظرف البني (60 في الكيلو).'}];
 const MC_HIDDEN_SEED=n=>/^كنتاكى (بدون عظم|بالعظم) — \d+ قطع$/.test(n)||n==='عصير ابو العبد';
 const mcIsHiddenSeed=p=>MC_HIDDEN_SEED(p.name) && p.at && !p.sell;
 function viewMenuCost(){
