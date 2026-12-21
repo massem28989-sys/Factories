@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 17:00'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 19:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7083,11 +7083,12 @@ function mcPrice(line, seen){ const k=mcKey(line.n); const D=MC.data||{};
   return null; }
 const n2x=v=>Math.round((+v||0)*1e4)/1e4;
 function mcCost(pr, seen){ let raw=0, pack=0, miss=0; const rows=(pr.lines||[]).map(l=>{ const s=mcPrice(l, seen?new Set(seen):new Set([pr.id])); const c=s?n2x(s.p*(+l.q||0)):0;
-    if(!s && !/مياه|water/i.test(l.n)) miss++; if(l.s==='p') pack+=c; else raw+=c; return {l, s, c}; });
+    if(!s && !/مياه|water|ثلج|^ice$/i.test(String(l.n).trim())) miss++; if(l.s==='p') pack+=c; else raw+=c; return {l, s, c}; });
   return {raw:n2x(raw), pack:n2x(pack), total:n2x(raw+pack), miss, rows}; }
 const MC_PCTS=[0.2,0.25,0.3,0.35,0.4,0.45];
 function mcNames(){ const s=new Set(); (MC.cat||[]).forEach(c=>s.add(c.name)); (S.items||[]).forEach(i=>s.add(i.name)); Object.values((MC.data||{}).prices||{}).forEach(p=>p&&p.n&&s.add(p.n)); ((MC.data||{}).products||[]).forEach(p=>s.add(p.name)); return [...s].sort((a,b)=>a.localeCompare(b,'ar')); }
 
+const MC_FIX_ID='rev-2026-12-21';
 const MC_HIDDEN_SEED=n=>/^كنتاكى (بدون عظم|بالعظم) — \d+ قطع$/.test(n)||n==='عصير ابو العبد';
 const mcIsHiddenSeed=p=>MC_HIDDEN_SEED(p.name) && p.at && !p.sell;
 function viewMenuCost(){
@@ -7097,13 +7098,14 @@ function viewMenuCost(){
   if(MC.view==='prices') return mcPricesView();
   const P=(MC.data.products||[]); const q=mcKey(MC.q);
   const list=P.filter(p=>!q||mcKey(p.name).includes(q)).map(p=>({p, c:mcCost(p)})).sort((a,b)=>a.p.name.localeCompare(b.p.name,'ar'));
-  const missAll=new Set(); P.forEach(p=>(p.lines||[]).forEach(l=>{ if(!mcPrice(l) && !/مياه|water/i.test(l.n)) missAll.add(mcKey(l.n)); }));
+  const missAll=new Set(); P.forEach(p=>(p.lines||[]).forEach(l=>{ if(!mcPrice(l) && !/مياه|water|ثلج|^ice$/i.test(String(l.n).trim())) missAll.add(mcKey(l.n)); }));
   return `<div class="panel"><h2>🧮 تسعير المنتجات <em>${P.length} منتج</em>
       <span style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn sm p" data-act="mc-new">+ منتج جديد</button>
         <button class="btn sm" data-act="mc-prices">💲 الأسعار ومصادرها${missAll.size?` <span class="chip r" style="padding:1px 6px">${missAll.size} من غير سعر</span>`:''}</button>
         <button class="btn sm" data-act="mc-xlsx">⬇️ Excel</button>
         <button class="btn sm" data-act="mc-refresh">🔄 حدّث الأسعار</button></span></h2>
+    ${P.length && !((MC.data.fixes||[]).includes(MC_FIX_ID))?`<div style="margin:12px 16px 0;padding:10px 12px;border:1px solid #BFDABF;background:#F4FAF4;border-radius:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>🔧 <b>تصحيحات مراجعة النسخة الاحتياطية جاهزة</b> — ربط 9 خامات بالصنف الصح وتحويل 12 خامة من الكرتونة/الباكت/السطل للحبة أو الكيلو (بيبسي، الخبز، البطاطا، الكاتشب، الكعك، المخللات، الزبدة، المايونيز، التورتيلا، الفروج الكامل).</span><button class="btn sm p" data-act="mc-apply-fix">طبّقها</button></div>`:''}
     ${(()=>{ const H=P.filter(mcIsHiddenSeed); return H.length?`<div style="margin:12px 16px 0;padding:10px 12px;border:1px solid #F3D9A4;background:#FFF8EA;border-radius:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>⚠ ${H.length} منتج اتستوردوا من شيتات <b>مخفية</b> في ملف الريسبي (كنتاكي — نموذج قديم بالدينار الكويتي، وعصير ابو العبد) ومش من المنيو.</span><button class="btn sm p" data-act="mc-del-hidden">🗑️ شيلهم</button></div>`:''; })()}
     <div class="pad">
       <div class="hint" style="line-height:1.8;margin-bottom:10px">سعر كل خامة بيتجاب لوحده من <b>آخر تحديث</b>: كتالوج الفروع (آخر سعر اتبعت للفروع) أو كارت أصناف المصنع أو قايمة أسعار ترفعها (زي آخر سعر شراء للتعبئة). عشان تسعّر منتج جديد بسرعة: افتح منتج شبهه ودوس <b>«نسخة»</b> وغيّر اللي مختلف.</div>
@@ -16238,6 +16240,11 @@ async function _act(a,d){
     try{ await mcSave(cur=>{ cur.products=cur.products||[]; const i=cur.products.findIndex(p=>p.id===rec.id); if(i>=0) cur.products[i]=rec; else cur.products.push(rec); }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
     MC.draft=JSON.parse(JSON.stringify(rec)); toast('✓ اتحفظ التسعير'); return render(); }
   if(a==='mc-del'){ const dr=MC.draft; if(!dr||!confirm(`حذف تسعير «${dr.name}»؟`)) return; try{ await mcSave(cur=>{ cur.products=(cur.products||[]).filter(p=>p.id!==dr.id); }); }catch(e){ return toast('ما اتحذفش: '+e.message,1); } MC.view='list'; MC.draft=null; toast('اتحذف'); return render(); }
+  if(a==='mc-apply-fix'){ if(VIEWER) return toast(VIEWER_MSG,1); let fx; try{ fx=await (await fetch('menu-fix-2026-12-21.json?v='+encodeURIComponent(APP_BUILD))).json(); }catch(e){ return toast('ما قدرتش أحمّل التصحيحات — جرّب تاني',1); }
+    const before=new Map((MC.data.products||[]).map(p=>[p.id, mcCost(p).total]));
+    try{ await mcSave(cur=>{ cur.alias={...(cur.alias||{}), ...(fx.alias||{})}; cur.conv={...(cur.conv||{}), ...(fx.conv||{})}; cur.fixes=[...new Set([...(cur.fixes||[]), fx.id])]; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
+    const ch=(MC.data.products||[]).filter(p=>Math.abs((before.get(p.id)||0)-mcCost(p).total)>0.005).length;
+    toast(`✓ اتطبقت التصحيحات — اتغيرت تكلفة ${ch} منتج`); return render(); }
   if(a==='mc-del-hidden'){ if(VIEWER) return toast(VIEWER_MSG,1); const H=(MC.data.products||[]).filter(mcIsHiddenSeed); if(!H.length) return;
     if(!confirm(`حذف ${H.length} منتج:\n\n${H.map(p=>'• '+p.name).join('\n')}\n\nتأكيد؟`)) return; const ids=new Set(H.map(p=>p.id));
     try{ await mcSave(cur=>{ cur.products=(cur.products||[]).filter(p=>!ids.has(p.id)); }); }catch(e){ return toast('ما اتحذفوش: '+e.message,1); } toast(`✓ اتشال ${H.length} منتج`); return render(); }
