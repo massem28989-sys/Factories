@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '17-12 · 21:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 11:50'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7038,6 +7038,23 @@ function viewCountManager(){
   </div>`;
 }
  
+/* ---------- صنف واحد لكذا فرع مرة واحدة ---------- */
+function ibModal(){ const b=ui.ib; if(!b) return null; const it=b.itemId?item(b.itemId):null;
+  const items=S.items.slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ar'));
+  const tot=n2(S.branches.reduce((a,br)=>a+(+b.qty[br]||0),0));
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:560px"><h3>🏪 صرف صنف لكذا فرع</h3><div class="pad">
+    <div class="grid" style="margin-bottom:8px">
+      <div style="grid-column:span 2"><label class="f">الصنف</label><select id="ib-item" style="width:100%"><option value="">— اختار الصنف —</option>${items.map(i=>`<option value="${esc(i.id)}" ${i.id===b.itemId?'selected':''}>${esc(i.name)} (${esc(i.unit||'')})</option>`).join('')}</select></div>
+      <div><label class="f">التاريخ (يوم ما اتصرف فعلًا)</label><input type="date" id="ib-date" value="${esc(b.date||today())}" style="width:100%"></div>
+      <div><label class="f">نفس الكمية لكل الفروع</label><div style="display:flex;gap:6px"><input type="number" step="any" min="0" id="ib-all" style="flex:1;min-width:0"><button class="btn sm" data-act="ib-fill">حط للكل</button></div></div>
+    </div>
+    ${it?`<div class="hint" style="margin-bottom:6px">الرصيد دلوقتي: ${fmt(bookExact(it))} ${esc(it.unit||'')}</div>`:''}
+    <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px">
+      <table style="width:100%"><tbody>${S.branches.map(br=>`<tr><td style="padding:6px 10px">${esc(br)}</td><td style="padding:4px 10px;width:120px"><input type="number" step="any" min="0" data-ibq="${esc(br)}" value="${esc(String(b.qty[br]??''))}" style="width:100%"></td></tr>`).join('')}</tbody></table></div>
+    <div class="hint" style="margin-top:8px">الفروع اللي خانتها فاضية مش هيتصرفلها. ${tot>0?`الإجمالي: <b>${fmt(tot)}</b> ${esc(it?it.unit||'':'')}`:''}</div>
+  </div><div class="foot"><button class="btn p" data-act="ib-submit">اصرف</button><button class="btn" data-close="1">إلغاء</button></div></div></div>`; }
+function ibRead(){ const b=ui.ib; if(!b) return; const i=$('#ib-item'); if(i) b.itemId=i.value; const dt=$('#ib-date'); if(dt) b.date=dt.value; document.querySelectorAll('[data-ibq]').forEach(x=>b.qty[x.dataset.ibq]=x.value); }
+
 /* ---------- صرف جماعي: كذا صنف لنفس الفرع في نفس الوقت ---------- */
 let BULKIN_FILE=null; // صورة فاتورة الوارد المتعدد (بنحفظها هنا عشان ما تضيعش لو الشاشة اتحدثت)
 function bulkInPanel(){
@@ -7158,7 +7175,7 @@ function viewMove(dir){
   <details class="panel mvform" ${(!isIn || ui.inFormOpen || !prAwaitingCount())?'open':''} ontoggle="${isIn?'ui.inFormOpen=this.open':''}">
     <summary style="cursor:${isIn?'pointer':'default'}" ${isIn?'':'onclick="event.preventDefault()"'}><h2 style="margin:0">${isIn?'➕ '+t('record_in')+' <span class="hint" style="font-weight:400">— من غير طلب شراء</span>':t('record_out')}
       ${isIn?`<button class="btn sm" data-act="toggle-bulk-in" onclick="event.preventDefault()" style="margin-inline-start:auto">${t('bulk_in_btn')}</button>`:''}
-      ${!isIn?`<button class="btn sm" data-act="toggle-bulk" style="margin-inline-start:auto">${t('bulk_out_btn')}</button>`:''}</h2></summary>
+      ${!isIn?`<button class="btn sm" data-act="toggle-bulk" style="margin-inline-start:auto">${t('bulk_out_btn')}</button><button class="btn sm" data-act="ib-open" title="نفس الصنف لكذا فرع مرة واحدة — وبتاريخ قديم لو اتصرف قبل ما يتسجل">🏪 صنف لكذا فرع</button>`:''}</h2></summary>
     <div class="pad">
       <div class="grid">
         <div style="grid-column:span 2"><label class="f">${t('item')}</label>
@@ -15967,6 +15984,24 @@ async function _act(a,d){
     return;
   }
   if(a==='toggle-bulk'){ ui.bulk.on=!ui.bulk.on; return render(); }
+  if(a==='ib-open'){ ui.ib={itemId:'',date:today(),qty:{}}; ui.modal=ibModal(); return render(); }
+  if(a==='ib-fill'){ ibRead(); const v=($('#ib-all')||{}).value; if(v==='') return toast('اكتب الكمية الأول',1); S.branches.forEach(br=>ui.ib.qty[br]=v); ui.modal=ibModal(); return render(); }
+  if(a==='ib-submit'){ if(BULK_BUSY) return; ibRead(); const b=ui.ib; const it=item(b.itemId); if(!it) return toast('اختار الصنف',1);
+    const date=b.date||today(); const rows=S.branches.map(br=>[br,+b.qty[br]||0]).filter(x=>x[1]>0); if(!rows.length) return toast('اكتب كمية لفرع واحد على الأقل',1);
+    const tot=n2(rows.reduce((a,x)=>a+x[1],0));
+    if(!confirm(`صرف «${it.name}» بتاريخ ${date}:\n\n${rows.map(([br,q])=>`• ${br}: ${fmt(q)}`).join('\n')}\n\nالإجمالي ${fmt(tot)} ${it.unit||''} — تأكيد؟`)) return;
+    { const dup=rows.filter(([br,q])=>S.moves.some(m=>m.dir==='out'&&m.itemId===it.id&&m.date===date&&m.party===br&&m.reason==='صرف للفروع'));
+      if(dup.length && !confirm(`⚠ فيه صرف متسجل خلاص لنفس الصنف بنفس التاريخ لـ: ${dup.map(x=>x[0]).join('، ')}\n\nلو ده صرف تاني فعلًا دوس «موافق»، لو مكرر دوس «إلغاء».`)) return; }
+    BULK_BUSY=true; SUBMITTING++;
+    try{ let ok=0; const fail=[];
+      for(const [br,q] of rows){ let r=dispenseOut(it.id,q,date,br,'صرف للفروع'); if(r.error) fail.push([br,q,r.error]); else ok++; }
+      if(fail.length && confirm(`الرصيد على السيستم مش كفاية لـ ${fail.length} فرع (${fail[0][2]}).\n\nلو البضاعة طلعت فعلًا، دوس «موافق» وهيتصرف برضه (والرصيد هيبان بالسالب لحد ما تسجّل الوارد أو الإنتاج).`)){
+        for(const [br,q] of fail){ const r=dispenseOut(it.id,q,date,br,'صرف للفروع',true); if(!r.error) ok++; } fail.length=0; }
+      await saveTx();
+      ui.modal=null; ui.ib=null;
+      toast(`✓ «${it.name}» اتصرف لـ ${ok} فرع بتاريخ ${date}${fail.length?` · ${fail.length} ما اتصرفش (الرصيد)`:''}`, fail.length?1:0);
+    } finally { SUBMITTING--; BULK_BUSY=false; }
+    return render(); }
   if(a==='toggle-bulk-in'){ ui.bulkIn.on=!ui.bulkIn.on; return render(); }
   if(a==='bulk-in-submit'){
     readBulkInHeader();
