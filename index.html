@@ -1251,7 +1251,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 16:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '21-12 · 16:55'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7078,7 +7078,7 @@ function mcPrice(line, seen){ const k=mcKey(line.n); const D=MC.data||{};
       src=dated[0] || all.find(x=>x.kind==='كارت المصنع') || null; } }
   if(src && src.prod){ seen=seen||new Set(); if(seen.has(src.prod.id)) return {p:0, kind:'⚠ الوصفة بتدخل في نفسها', u:''}; seen.add(src.prod.id);
     const c=mcCost(src.prod, seen); const y=+src.prod.yield||1; return {p:n2x(c.total/y), kind:'وصفة', u:src.prod.yu||'', at:'', sub:src.prod}; }
-  if(src) return src;
+  if(src){ const cv=((D.conv||{})[k]); if(cv && +cv.f>0 && !src.prod){ return {...src, p:n2x(src.p/cv.f), u:cv.u||'حبة', srcU:src.u, srcP:src.p, cf:+cv.f, kind:src.kind}; } return src; }
   if(+line.mp>0) return {p:+line.mp, kind:'رقم قديم من الريسبي', u:line.u||'', at:'', old:true};
   return null; }
 const n2x=v=>Math.round((+v||0)*1e4)/1e4;
@@ -7190,7 +7190,9 @@ function mcPricesView(){ const D=MC.data; const used=new Map();
       <div class="tblwrap"><table><thead><tr><th>الصنف (زي ما هو في الريسبي)</th><th class="n">داخل في</th><th class="n">السعر</th><th>المصدر</th><th>اربطه بـ</th><th>أو سعر ثابت</th></tr></thead><tbody>
       ${shown.map(r=>{ const k=mcKey(r.n); const al=(D.alias||{})[k]||''; const sug=!r.src?mcSuggest(r.n, r.s):[];
         return `<tr${!r.src?' style="background:#FDF4F4"':(MC.justLinked&&MC.justLinked.has(k)?' style="background:#F0FAF0"':'')}><td>${esc(r.n)} <span class="hint">${r.s==='p'?'تعبئة':''}</span><div class="hint" style="font-size:11px" title="${esc(r.ps.join('، '))}">في: ${esc(r.ps.slice(0,3).join('، '))}${r.ps.length>3?` +${r.ps.length-3}`:''}</div></td><td class="n">${r.cnt}</td>
-          <td class="n">${r.src?fmtP(r.src.p)+' / '+esc(r.src.u||r.u||''):'—'}</td>
+          <td class="n">${r.src?fmtP(r.src.p)+' / '+esc(r.src.u||r.u||''):'—'}${r.src&&r.src.cf?`<div class="hint" style="font-size:11px">${fmtP(r.src.srcP)} / ${esc(r.src.srcU||'')} ÷ ${fmtP(r.src.cf)}</div>`:''}
+            ${(()=>{ if(!r.src||r.src.prod||r.src.kind==='سعر ثابت') return ''; const cv=(D.conv||{})[k]||{}; const su=r.src.srcU||r.src.u||'وحدة';
+              return `<div style="display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:4px;font-size:11px;white-space:nowrap" title="لو المصدر بالباكت/الكرتونة والريسبي بالحبة: اكتب الباكت فيه كام حبة">1 ${esc(su)} =<input type="number" step="any" min="0" data-mcconv="${esc(k)}" value="${+cv.f>0?esc(String(cv.f)):''}" placeholder="1" style="width:56px;padding:2px 4px"><input type="text" data-mcconvu="${esc(k)}" value="${esc(cv.u||'')}" placeholder="حبة" style="width:52px;padding:2px 4px"></div>`; })()}</td>
           <td>${r.src?`<span class="chip ${r.src.old?'a':'g'}" style="padding:1px 6px">${esc(r.src.kind)}</span> ${r.src.at&&r.src.at!==today()?`<span class="hint">${esc(r.src.at)}</span>`:''}${r.src.nm&&mcKey(r.src.nm)!==k?`<div class="hint">← ${esc(r.src.nm)}</div>`:''}`:'<span class="chip r" style="padding:1px 6px">من غير سعر</span>'}</td>
           <td><input type="text" list="mc-names" data-mcalias="${esc(k)}" value="${esc(al?((mcRefSource(al)||{}).nm||(mcRefSource(al)||{}).prod?.name||''):'')}" placeholder="اختار من القايمة…" style="width:220px">
             ${sug.length?`<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px"><span class="hint" style="font-size:11px">يمكن يكون:</span>${sug.map(x=>`<button class="btn sm" style="text-align:start;white-space:normal;line-height:1.4" data-act="mc-link" data-k="${esc(k)}" data-ref="${esc(x.ref)}">✓ ${esc(x.nm)} <span class="hint">· ${x.p>0?fmtP(x.p)+' / '+esc(x.u):esc(x.kind)}</span></button>`).join('')}</div>`:(!r.src?'<div class="hint" style="font-size:11px;margin-top:4px">مالقيتش حاجة شبهه — اكتب جزء من اسمه أو حط سعر ثابت</div>':'')}</td>
@@ -7237,6 +7239,10 @@ document.addEventListener('change', async e=>{ const t=e.target; if(!t) return;
     if(nm && ref===null) return toast('مش لاقي «'+nm+'» — اختاره من القايمة اللي بتظهر وانت بتكتب',1);
     try{ await mcSave(cur=>{ cur.alias=cur.alias||{}; if(ref){ cur.alias[k]=ref; if(cur.prices&&cur.prices[k]&&cur.prices[k].src==='سعر ثابت') delete cur.prices[k]; } else delete cur.alias[k]; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
     MC.justLinked=MC.justLinked||new Set(); MC.justLinked.add(k); toast(ref?'✓ اتربط بـ «'+nm+'»':'اتشال الربط'); render(); return; }
+  if(t.dataset && (t.dataset.mcconv!==undefined || t.dataset.mcconvu!==undefined)){ if(VIEWER) return toast(VIEWER_MSG,1); const k=t.dataset.mcconv??t.dataset.mcconvu;
+    const fEl=document.querySelector(`[data-mcconv="${CSS.escape(k)}"]`), uEl=document.querySelector(`[data-mcconvu="${CSS.escape(k)}"]`); const f=+(fEl&&fEl.value)||0, u=(uEl&&uEl.value.trim())||'حبة';
+    try{ await mcSave(cur=>{ cur.conv=cur.conv||{}; if(f>0 && f!==1) cur.conv[k]={f,u}; else delete cur.conv[k]; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
+    MC.justLinked=MC.justLinked||new Set(); MC.justLinked.add(k); toast(f>0&&f!==1?`✓ السعر بقى للـ${u} (÷ ${fmtP(f)})`:'اتشال التحويل'); render(); return; }
   if(t.dataset && t.dataset.mcfix!==undefined){ if(VIEWER) return toast(VIEWER_MSG,1); const k=t.dataset.mcfix, v=+t.value;
     try{ await mcSave(cur=>{ cur.alias=cur.alias||{}; cur.prices=cur.prices||{}; if(v>0){ cur.prices[k]={n:t.dataset.n, p:v, u:t.dataset.u||'', at:today(), src:'سعر ثابت'}; cur.alias[k]='m:'+k; } else { if(cur.prices[k]&&cur.prices[k].src==='سعر ثابت') delete cur.prices[k]; if(cur.alias[k]==='m:'+k) delete cur.alias[k]; } }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
     MC.justLinked=MC.justLinked||new Set(); MC.justLinked.add(k); toast(v>0?'✓ اتحفظ السعر الثابت':'اتشال السعر الثابت'); render(); return; }
