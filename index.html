@@ -1287,7 +1287,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '22-12 · 11:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '22-12 · 13:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7097,7 +7097,7 @@ function mcSources(name){ const k=mcKey(name), out=[]; const D=MC.data||{};
   const pr=(D.products||[]).find(p=>mcKey(p.name)===k); if(pr) out.push({ref:'p:'+pr.id, kind:'وصفة', p:null, u:pr.yu||'', prod:pr});
   (MC.cat||[]).filter(c=>mcKey(c.name)===k && +c.price>0).forEach(c=>out.push({ref:'c:'+c.name, kind:'كتالوج الفروع', p:+c.price, u:c.unit||'', at:c.priceAt||''}));
   (S.items||[]).filter(i=>mcKey(i.name)===k && +i.price>0).forEach(i=>out.push({ref:'f:'+i.id, kind:'كارت المصنع', p:+i.price, u:i.unit||'', at:today()}));
-  const L=(D.prices||{})[k]; if(L && +L.p>0) out.push({ref:'m:'+k, kind:L.src||'قايمة أسعار', p:+L.p, u:L.u||'', at:L.at||'', nm:L.n, nc:!!L.nc||L.src==='سعر ثابت'});
+  const L=(D.prices||{})[k]; if(L && +L.p>0 && !L.ro) out.push({ref:'m:'+k, kind:L.src||'قايمة أسعار', p:+L.p, u:L.u||'', at:L.at||'', nm:L.n, nc:!!L.nc||L.src==='سعر ثابت'});
   return out; }
 function mcRefSource(ref){ if(!ref) return null; const [t,...r]=ref.split(':'); const id=r.join(':'); const D=MC.data||{};
   if(t==='p'){ const pr=(D.products||[]).find(p=>p.id===id); return pr?{ref, kind:'وصفة', u:pr.yu||'', prod:pr}:null; }
@@ -7126,6 +7126,7 @@ function mcNames(){ const s=new Set(); (MC.cat||[]).forEach(c=>s.add(c.name)); (
 
 const MC_FIXES=[{id:'rev-2026-12-21', file:'menu-fix-2026-12-21.json', txt:'<b>تصحيحات مراجعة النسخة الاحتياطية</b> — ربط 9 خامات بالصنف الصح وتحويل 12 خامة من الكرتونة/الباكت/السطل للحبة أو الكيلو (بيبسي، الخبز، البطاطا، الكاتشب، الكعك، المخللات، الزبدة، المايونيز، التورتيلا، الفروج الكامل).'},
   {id:'inv-2026-11-30', file:'menu-fix-inv-2026-11-30.json', txt:'<b>أسعار التعبئة من جرد المخزن الرئيسي 30-11-2026</b> — 30 صنف تعبئة بآخر تكلفة (بدل أسعار 08-2026)، منهم 9 اسمهم مختلف اتربطوا، والجوانتي والمناديل والأكياس بالكيلو اتحولوا للحبة.'},
+  {id:'inv-full-2026-11-30', file:'menu-fix-invfull-2026-11-30.json', txt:'<b>كل أصناف جرد المخزن 30-11-2026 (471 صنف) كمصدر تختار منه</b> — مش بيغيّر أي سعر لوحده؛ بيخليك تختار «جرد المخزن» من «🔗 مصدر السعر» لأي خامة.'},
   {id:'cat-2026-12-21', file:'menu-fix-cat-2026-12-21.json', txt:'<b>آخر 6 أصناف تعبئة من كتالوج الفروع</b> — سليف الوجبة، كيس الشوي الصغير، استيكر عبودي، وورق الساندوتش الأحمر والذهبي (200 ورقة في الكيلو) والظرف البني (60 في الكيلو).'}];
 const MC_HIDDEN_SEED=n=>/^كنتاكى (بدون عظم|بالعظم) — \d+ قطع$/.test(n)||n==='عصير ابو العبد';
 const mcIsHiddenSeed=p=>MC_HIDDEN_SEED(p.name) && p.at && !p.sell;
@@ -7221,10 +7222,10 @@ function mcFind(q, sec){ const k=mcKey(q); if(!k) return mcSuggest(MC.draft&&MC.
   ((MC.data||{}).products||[]).filter(p=>+p.yield>0).forEach(p=>add(p.name,'p:'+p.id,0,p.yu||'','وصفة',''));
   const seen=new Set(); return out.filter(x=>{ const s=x.ref; if(seen.has(s)) return false; seen.add(s); return true; }).slice(0,14); }
 function mcPmModal(){ const P=MC.pm, d=MC.draft; if(!P||!d) return null; const l=d.lines[P.i]; if(!l) return null; const k=mcKey(l.n); const D=MC.data;
-  const s=mcPrice(l); const base=mcPrice({...l,op:0}); const al=(D.alias||{})[k]||''; const used=mcUsedIn(l.n); const cv=(D.conv||{})[k]||{};
+  const s=mcPrice(l); const base=mcPrice({...l,op:0}); const al=(D.alias||{})[k]||''; const used=mcUsedIn(l.n); if(!used.some(p=>p.id===d.id)) used.push(d); const cv=(D.conv||{})[k]||{};
   const u=(s&&s.u)||l.u||''; const tab=P.tab||'price';
   const cands=(()=>{ const m=new Map(); const push=x=>{ if(x&&x.ref&&!m.has(x.ref)) m.set(x.ref,x); };
-    if(tab!=='swap' && !P.q){ if(al) push({...mcRefSource(al), cur:true}); mcSources(l.n).forEach(x=>push({...x, nm:x.nm||(x.prod&&x.prod.name)||l.n})); } (P.q?mcFind(P.q):mcSuggest(l.n, l.s)).forEach(x=>push({...x, kind:x.kind==='كتالوج'?'كتالوج الفروع':x.kind==='المصنع'?'كارت المصنع':x.kind}));
+    if(tab!=='swap' && !P.q){ if(al) push({...mcRefSource(al), cur:true}); mcSources(l.n).forEach(x=>push({...x, nm:x.nm||(x.prod&&x.prod.name)||l.n})); } (P.q?mcFind(P.q):(()=>{ MC._sugLists=true; try{ return mcSuggestN(l.n, l.s, 8); } finally{ MC._sugLists=false; } })()).forEach(x=>push({...x, kind:x.kind==='كتالوج'?'كتالوج الفروع':x.kind==='المصنع'?'كارت المصنع':x.kind}));
     return [...m.values()]; })();
   const curRef=al || (base&&base.ref) || '';
   const candRow=x=>{ const on=x.ref===curRef; const ag=mcAge(x.at); const a=x.kind==='كارت المصنع'?'لحظي':x.prod?'وصفة':ag==null?'من غير تاريخ':ag===0?'النهارده':ag===1?'امبارح':'من '+ag+' يوم';
@@ -7246,6 +7247,7 @@ function mcPmModal(){ const P=MC.pm, d=MC.draft; if(!P||!d) return null; const l
         <div class="mc-row"><span>1 ${esc(base.srcU||base.u||'وحدة')} =</span><input type="number" step="any" min="0" id="mc-pm-cf" value="${+cv.f>0?esc(String(cv.f)):''}" placeholder="1" style="width:90px"><input type="text" id="mc-pm-cu" value="${esc(cv.u||'')}" placeholder="حبة" style="width:80px"><button class="btn" data-act="mc-pm-conv">حفظ</button></div></div>`:''}
     `:`
       <input type="search" id="mc-pm-q" placeholder="🔎 دوّر في الكتالوج وكارت المصنع وقوايم الأسعار…" value="${esc(P.q||'')}" style="width:100%;margin-bottom:10px">
+      ${tab==='src'?`<div class="mc-row" style="margin:-2px 0 8px;font-size:12px"><span class="hint">مش لاقي المصدر؟ اكتب جزء من اسمه زي ما هو في الجرد، أو</span><label class="btn sm" style="cursor:pointer">📤 ارفع ملف جرد/أسعار جديد<input type="file" id="mc-pfile" accept=".xlsx,.xls,.csv" style="display:none"></label></div>`:''}
       <p class="hint" style="margin:0 0 8px">${tab==='swap'?'اختار الصنف اللي هيحل محل «'+esc(l.n)+'» في المنتج ده بس.':'اختار منين ييجي سعر «'+esc(l.n)+'» — هيتطبق على الـ'+used.length+' منتج.'}</p>
       <div class="mc-cands">${cands.map(candRow).join('')||'<div class="hint">مفيش نتايج — جرّب كلمة تانية</div>'}</div>`}
     </div>
@@ -7262,7 +7264,9 @@ function mcSuggest(name, sec){ const A=mcToks(name); if(!A.length) return []; co
   (MC.cat||[]).forEach(c=>add(c.name,'c:'+c.name,+c.price||0,c.unit||'','كتالوج',c.category||''));
   (S.items||[]).forEach(i=>add(i.name,'f:'+i.id,+i.price||0,i.unit||'','المصنع',i.cat||''));
   ((MC.data||{}).products||[]).filter(p=>+p.yield>0).forEach(p=>add(p.name,'p:'+p.id,0,p.yu||'','وصفة'));
-  const seen=new Set(); return cands.sort((a,b)=>b.sc-a.sc).filter(c=>{ const k=mcKey(c.nm); if(seen.has(k)) return false; seen.add(k); return c.sc>=0.34; }).slice(0,3); }
+  if(MC._sugLists) Object.entries((MC.data||{}).prices||{}).forEach(([pk,L])=>{ if(L&&+L.p>0) add(L.n,'m:'+pk,+L.p,L.u||'',L.src||'قايمة أسعار'); });
+  const seen=new Set(); return cands.sort((a,b)=>b.sc-a.sc).filter(c=>{ const k=mcKey(c.nm); if(seen.has(k)) return false; seen.add(k); return c.sc>=0.34; }).slice(0,MC._sugN||3); }
+function mcSuggestN(name, sec, n){ const keep=MC._sugN; MC._sugN=n; try{ return mcSuggest(name, sec); } finally{ MC._sugN=keep; } }
 function mcStrong(name, sec){ const S2=mcSuggest(name, sec); if(!S2.length) return null; const a=S2[0]; if(a.sc<0.75||a.hb<0.6) return null; if(S2[1] && S2[1].sc>=a.sc-0.1) return null; return a; }
 function mcRefOfName(nm){ if(!nm) return ''; const k=mcKey(nm); const pr=(MC.data.products||[]).find(p=>mcKey(p.name)===k); if(pr) return 'p:'+pr.id;
   const c=(MC.cat||[]).find(x=>mcKey(x.name)===k); if(c) return 'c:'+c.name; const it=(S.items||[]).find(x=>mcKey(x.name)===k); if(it) return 'f:'+it.id;
@@ -7350,8 +7354,8 @@ document.addEventListener('change', async e=>{ const t=e.target; if(!t) return;
   if(t.id==='mc-pfile' && t.files && t.files[0]){ const f=t.files[0]; let rows; try{ rows=await mcReadPriceFile(f); }catch(err){ return toast('الملف ما اتقريش: '+err.message,1); }
     if(!rows.length) return toast('مالقيتش أسعار في الملف — لازم عمود اسم وعمود سعر',1);
     const usedK=new Set(); (MC.data.products||[]).forEach(p=>(p.lines||[]).forEach(l=>usedK.add(mcKey(l.n))));
-    let hit=0; await mcSave(cur=>{ cur.prices=cur.prices||{}; rows.forEach(r=>{ const k=mcKey(r.n); cur.prices[k]={n:r.n, p:n2x(r.p), u:r.u||(cur.prices[k]||{}).u||'', at:today(), src:'ملف: '+f.name.replace(/\.[^.]+$/,'')}; if(usedK.has(k)) hit++; }); });
-    toast(`✓ اتحدّث ${rows.length} سعر من الملف — منهم ${hit} داخلين في الريسبيهات`); render(); } });
+    let hit=0; await mcSave(cur=>{ cur.prices=cur.prices||{}; rows.forEach(r=>{ const k=mcKey(r.n); const o=cur.prices[k]; if(o&&(o.src==='تحديث يدوي'||o.src==='سعر ثابت')) return; cur.prices[k]={n:r.n, p:n2x(r.p), u:r.u||(o||{}).u||'', at:today(), src:'ملف: '+f.name.replace(/\.[^.]+$/,'')}; if(usedK.has(k)) hit++; }); });
+    toast(`✓ اتحدّث ${rows.length} سعر من الملف — منهم ${hit} داخلين في الريسبيهات`); if(MC.pm && ui.modal) ui.modal=mcPmModal(); render(); } });
 
 /* ---------- صنف واحد لكذا فرع مرة واحدة ---------- */
 function ibModal(){ const b=ui.ib; if(!b) return null; const it=b.itemId?item(b.itemId):null;
@@ -16322,7 +16326,7 @@ async function _act(a,d){
   if(a==='toggle-bulk'){ ui.bulk.on=!ui.bulk.on; return render(); }
   if(a==='mc-pm-open'){ mcReadDraft(); MC.pm={i:+d.i, tab:d.tab||'price', q:''}; ui.modal=mcPmModal(); render(); if(MC.pm.tab!=='price'){ const q=document.getElementById('mc-pm-q'); if(q) q.focus(); } return; }
   if(a==='mc-pm-tab'){ if(!MC.pm) return; MC.pm.tab=d.t; MC.pm.q=''; ui.modal=mcPmModal(); render(); const q=document.getElementById('mc-pm-q'); if(q) q.focus(); return; }
-  if(a==='mc-pm-use' || a==='mc-pm-price' || a==='mc-pm-conv'){ if(VIEWER) return toast(VIEWER_MSG,1); const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l) return; const k=mcKey(l.n); const n=mcUsedIn(l.n).length;
+  if(a==='mc-pm-use' || a==='mc-pm-price' || a==='mc-pm-conv'){ if(VIEWER) return toast(VIEWER_MSG,1); const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l) return; const k=mcKey(l.n); const n=(()=>{ const U=mcUsedIn(l.n); return U.length+(U.some(p=>p.id===MC.draft.id)?0:1); })();
     try{
       if(a==='mc-pm-use'){ await mcSave(cur=>{ cur.alias=cur.alias||{}; cur.alias[k]=d.ref; }); const src=mcRefSource(d.ref); toast(`✓ «${l.n}» بقى سعره من «${(src&&(src.nm||src.prod&&src.prod.name))||''}» — في ${n} منتج`); }
       if(a==='mc-pm-price'){ const pv=+(document.getElementById('mc-pm-p')||{}).value; const uv=((document.getElementById('mc-pm-u')||{}).value||'').trim(); if(!(pv>0)) return toast('اكتب السعر',1);
@@ -16359,9 +16363,9 @@ async function _act(a,d){
   if(a==='mc-del'){ const dr=MC.draft; if(!dr||!confirm(`حذف تسعير «${dr.name}»؟`)) return; try{ await mcSave(cur=>{ cur.products=(cur.products||[]).filter(p=>p.id!==dr.id); }); }catch(e){ return toast('ما اتحذفش: '+e.message,1); } MC.view='list'; MC.draft=null; toast('اتحذف'); return render(); }
   if(a==='mc-apply-fix'){ if(VIEWER) return toast(VIEWER_MSG,1); const F=MC_FIXES.find(x=>x.id===d.id)||MC_FIXES[0]; let fx; try{ fx=await (await fetch(F.file+'?v='+encodeURIComponent(APP_BUILD))).json(); }catch(e){ return toast('ما قدرتش أحمّل التصحيحات — جرّب تاني',1); }
     const before=new Map((MC.data.products||[]).map(p=>[p.id, mcCost(p).total]));
-    try{ await mcSave(cur=>{ cur.alias={...(cur.alias||{}), ...(fx.alias||{})}; cur.conv={...(cur.conv||{}), ...(fx.conv||{})}; if(fx.prices){ cur.prices=cur.prices||{}; for(const [k,v] of Object.entries(fx.prices)){ const o=cur.prices[k]; if(!o || o.src!=='سعر ثابت' && String(o.at||'')<=String(v.at||'')) cur.prices[k]=v; } } cur.fixes=[...new Set([...(cur.fixes||[]), fx.id])]; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
+    try{ await mcSave(cur=>{ cur.alias={...(cur.alias||{}), ...(fx.alias||{})}; cur.conv={...(cur.conv||{}), ...(fx.conv||{})}; if(fx.prices){ cur.prices=cur.prices||{}; for(const [k,v] of Object.entries(fx.prices)){ const o=cur.prices[k]; if(!o || o.src!=='سعر ثابت' && o.src!=='تحديث يدوي' && String(o.at||'')<=String(v.at||'')) cur.prices[k]=(o&&!o.ro&&v.ro)?{...v, ro:false}:v; } } cur.fixes=[...new Set([...(cur.fixes||[]), fx.id])]; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
     const ch=(MC.data.products||[]).filter(p=>Math.abs((before.get(p.id)||0)-mcCost(p).total)>0.005).length;
-    toast(`✓ اتطبقت التصحيحات — اتغيرت تكلفة ${ch} منتج`); return render(); }
+    toast(ch?`✓ اتطبقت التصحيحات — اتغيرت تكلفة ${ch} منتج`:`✓ اتضافت — مفيش تكلفة منتج اتغيرت`); return render(); }
   if(a==='mc-del-hidden'){ if(VIEWER) return toast(VIEWER_MSG,1); const H=(MC.data.products||[]).filter(mcIsHiddenSeed); if(!H.length) return;
     if(!confirm(`حذف ${H.length} منتج:\n\n${H.map(p=>'• '+p.name).join('\n')}\n\nتأكيد؟`)) return; const ids=new Set(H.map(p=>p.id));
     try{ await mcSave(cur=>{ cur.products=(cur.products||[]).filter(p=>!ids.has(p.id)); }); }catch(e){ return toast('ما اتحذفوش: '+e.message,1); } toast(`✓ اتشال ${H.length} منتج`); return render(); }
