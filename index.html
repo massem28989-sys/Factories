@@ -1287,7 +1287,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '22-12 · 13:10'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '22-12 · 13:35'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7114,7 +7114,7 @@ function mcPrice(line, seen){ const k=mcKey(line.n); const D=MC.data||{};
       src=dated[0] || all.find(x=>x.kind==='كارت المصنع') || null; } }
   if(src && src.prod){ seen=seen||new Set(); if(seen.has(src.prod.id)) return {p:0, kind:'⚠ الوصفة بتدخل في نفسها', u:''}; seen.add(src.prod.id);
     const c=mcCost(src.prod, seen); const y=+src.prod.yield||1; return {p:n2x(c.total/y), kind:'وصفة', u:src.prod.yu||'', at:'', sub:src.prod}; }
-  if(src){ const cv=((D.conv||{})[k]); if(cv && +cv.f>0 && !src.prod && !src.nc){ return {...src, p:n2x(src.p/cv.f), u:cv.u||'حبة', srcU:src.u, srcP:src.p, cf:+cv.f, kind:src.kind}; } return src; }
+  if(src){ let cv=((D.conv||{})[k]); if(!cv && src.ref && D.conv){ const k2=Object.keys(D.alias||{}).find(x=>D.alias[x]===src.ref && D.conv[x]); if(k2) cv=D.conv[k2]; } if(cv && +cv.f>0 && !src.prod && !src.nc){ return {...src, p:n2x(src.p/cv.f), u:cv.u||'حبة', srcU:src.u, srcP:src.p, cf:+cv.f, kind:src.kind}; } return src; }
   if(+line.mp>0) return {p:+line.mp, kind:'رقم قديم من الريسبي', u:line.u||'', at:'', old:true};
   return null; }
 const n2x=v=>Math.round((+v||0)*1e4)/1e4;
@@ -7214,14 +7214,25 @@ function mcEditView(){ const d=MC.draft; const c=mcCost(d); const sell=+d.sell||
     </div></div>`; }
 
 // 💲 نافذة السعر: مصدر السعر لكل المنتجات / سعر جديد / سعر للمنتج ده بس / استبدال الخامة / تحويل الوحدة
-function mcFind(q, sec){ const k=mcKey(q); if(!k) return mcSuggest(MC.draft&&MC.pm?MC.draft.lines[MC.pm.i].n:'', sec).map(x=>({...x})); const out=[]; const T=k.split(' ').filter(Boolean);
-  const add=(nm,ref,p,u,kind,at)=>{ const K=mcKey(nm); if(T.every(t=>K.includes(t))) out.push({nm,ref,p,u,kind,at}); };
+function mcFind(q, sec){ const k=mcKey(q); if(!k) return mcSuggest(MC.draft&&MC.pm?MC.draft.lines[MC.pm.i].n:'', sec).map(x=>({...x})); const out=[]; const T=k.split(' ').filter(Boolean); const QT=mcToks(q);
+  const add=(nm,ref,p,u,kind,at)=>{ const K=mcKey(nm); if(T.every(t=>K.includes(t)) || (QT.length && (()=>{ const CT=mcToks(nm); return QT.every(t=>CT.includes(t)||CT.some(c=>c.length>3&&t.length>3&&(c.startsWith(t)||t.startsWith(c)))); })())) out.push({nm,ref,p,u,kind,at}); };
   (MC.cat||[]).forEach(c=>add(c.name,'c:'+c.name,+c.price||0,c.unit||'','كتالوج الفروع',c.priceAt||''));
   (S.items||[]).forEach(i=>add(i.name,'f:'+i.id,+i.price||0,i.unit||'','كارت المصنع',today()));
   Object.entries((MC.data||{}).prices||{}).forEach(([pk,L])=>L&&add(L.n,'m:'+pk,+L.p||0,L.u||'',L.src||'قايمة أسعار',L.at||''));
   ((MC.data||{}).products||[]).filter(p=>+p.yield>0).forEach(p=>add(p.name,'p:'+p.id,0,p.yu||'','وصفة',''));
   const seen=new Set(); return out.filter(x=>{ const s=x.ref; if(seen.has(s)) return false; seen.add(s); return true; }).slice(0,14); }
-function mcPmModal(){ const P=MC.pm, d=MC.draft; if(!P||!d) return null; const l=d.lines[P.i]; if(!l) return null; const k=mcKey(l.n); const D=MC.data;
+function mcAddModal(){ const P=MC.pm; const R=P.q?mcFind(P.q):[]; const lbl=P.s==='p'?'تعبئة':'خامات';
+  return `<div class="modal" data-close="1"><div class="box mc-pm" style="max-width:640px">
+    <h3>➕ ضيف ${lbl} <small class="hint" style="font-weight:400">— دوّر واختار، وكمّل على طول للي بعده</small></h3>
+    <div class="pad">
+      <div class="mc-row" style="margin-bottom:10px"><input type="search" id="mc-pm-q" placeholder="🔎 اكتب اسم الصنف…" value="${esc(P.q||'')}" style="flex:1;min-width:200px"><span>الكمية</span><input type="number" step="any" min="0" id="mc-pm-addq" value="${esc(P.aq||'')}" placeholder="—" style="width:90px"></div>
+      <p class="hint" style="margin:0 0 8px">Enter = يضيف أول نتيجة. الكمية اختيارية — تقدر تكتبها بعدين في الجدول.</p>
+      <div class="mc-cands">${R.map((x,j)=>{ const ag=mcAge(x.at); const a=x.kind==='كارت المصنع'?'لحظي':x.prod?'وصفة':ag==null?'من غير تاريخ':ag===0?'النهارده':ag===1?'امبارح':'من '+ag+' يوم';
+        return `<div class="mc-cand${j===0?' on':''}"><div><b>${esc(x.nm||'')}</b><small>${esc(x.kind||'')} · ${a}</small></div><div class="mc-cp">${x.p>0?fmtP(x.p)+' <small>/ '+esc(x.u||'')+'</small>':x.prod?'وصفة':'—'}</div><button class="btn sm p" data-act="mc-pm-add" data-n="${esc(x.nm||'')}">➕ ضيف</button></div>`; }).join('')||`<div class="hint" style="padding:8px">${P.q?'مفيش نتايج — جرّب كلمة تانية':'اكتب جزء من اسم الصنف (عربي أو إنجليزي)'}</div>`}</div>
+      ${P.added.length?`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><span class="hint">اتضاف (${P.added.length}):</span> ${P.added.map(n=>`<span class="chip g" style="margin:2px">${esc(n)}</span>`).join('')}</div>`:''}
+    </div>
+    <div class="foot"><button class="btn p" data-close="1">خلصت (${P.added.length})</button></div></div></div>`; }
+function mcPmModal(){ const P=MC.pm, d=MC.draft; if(!P||!d) return null; if(P.add) return mcAddModal(); const l=d.lines[P.i]; if(!l) return null; const k=mcKey(l.n); const D=MC.data;
   const s=mcPrice(l); const base=mcPrice({...l,op:0}); const al=(D.alias||{})[k]||''; const used=mcUsedIn(l.n); if(!used.some(p=>p.id===d.id)) used.push(d); const cv=(D.conv||{})[k]||{};
   const u=(s&&s.u)||l.u||''; const tab=P.tab||'price';
   const cands=(()=>{ const m=new Map(); const push=x=>{ if(x&&x.ref&&!m.has(x.ref)) m.set(x.ref,x); };
@@ -7332,11 +7343,14 @@ function mcPatch(){ const d=MC.draft; if(!d) return; mcReadDraft(); d._dirty=tru
   const sell=+d.sell||0, pct=sell>0?c.total/sell:null; set('mc-t-pct', mcPctTxt(pct)); const pe=document.getElementById('mc-t-pct'); if(pe) pe.style.color=mcPctCol(pct); set('mc-t-gp', sell>0?fmt(sell-c.total):'—');
   MC_PCTS.forEach((x,j)=>set('mc-sg-'+j, fmt(c.total/x))); }
 document.addEventListener('input', e=>{ const t=e.target; if(!t||!t.dataset) return;
+  if(t.id==='mc-pm-addq' && MC.pm){ MC.pm.aq=t.value; return; }
   if(t.id==='mc-pm-q' && MC.pm){ MC.pm.q=t.value; const pos=t.selectionStart; ui.modal=mcPmModal(); render(); const n=document.getElementById('mc-pm-q'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } return; }
   if(t.id==='mc-name' && MC.draft){ MC.draft._dirty=true; return; }
   if(t.id==='mc-q'){ MC.q=t.value; const pos=t.selectionStart; render(); const n=document.getElementById('mc-q'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } return; }
   if(t.dataset.mcalias!==undefined && (e.inputType==='insertReplacementText'||e.inputType===undefined) && t.value && mcRefOfName(t.value.trim())){ t.blur(); return; }
   if((t.dataset.mcf && t.dataset.mcf!=='n') || t.id==='mc-sell' || t.id==='mc-yield') mcPatch(); });
+document.addEventListener('keydown', e=>{ const t=e.target; if(e.key!=='Enter'||!t||!MC.pm||!MC.pm.add) return;
+  if(t.id==='mc-pm-q'||t.id==='mc-pm-addq'){ e.preventDefault(); if(t.id==='mc-pm-addq') MC.pm.aq=t.value; const b=document.querySelector('[data-act="mc-pm-add"]'); if(b) act('mc-pm-add',{n:b.dataset.n}); } });
 document.addEventListener('change', async e=>{ const t=e.target; if(!t) return;
   if(t.dataset && t.dataset.mcf==='n'){ mcReadDraft(); render(); return; }
   // الربط والسعر الثابت بيتحفظوا أول ما تختار — من غير زرار حفظ
@@ -16351,7 +16365,9 @@ async function _act(a,d){
   if(a==='mc-refresh'){ await mcLoad(true); toast('✓ الأسعار اتحدّثت من آخر تحديث'); return render(); }
   if(a==='mc-import'){ if(!isOwner()) return toast('للمالك بس',1); await mcImportSeed(); return render(); }
   if(a==='mc-xlsx'){ if(typeof XLSX==='undefined') return toast('مكتبة الإكسل لسه ما اتحمّلتش — جرّب تاني',1); mcXlsx(); return; }
-  if(a==='mc-add-line'){ mcReadDraft(); MC.draft.lines.push({n:'',q:'',u:'',s:d.s||'r'}); MC.draft._dirty=true; MC.pm={i:MC.draft.lines.length-1, tab:'swap', q:''}; ui.modal=mcPmModal(); render(); const q=document.getElementById('mc-pm-q'); if(q) q.focus(); return; }
+  if(a==='mc-add-line'){ mcReadDraft(); MC.pm={add:true, s:d.s||'r', q:'', aq:'', added:[]}; ui.modal=mcPmModal(); render(); const q=document.getElementById('mc-pm-q'); if(q) q.focus(); return; }
+  if(a==='mc-pm-add'){ const P=MC.pm; if(!P||!P.add||!d.n) return; const qv=((document.getElementById('mc-pm-addq')||{}).value||'').trim(); const L={n:d.n, q:qv===''?'':+qv, u:'', s:P.s}; const sp=mcPrice(L); if(sp&&sp.u) L.u=sp.u;
+    MC.draft.lines.push(L); MC.draft._dirty=true; P.added.push(d.n); P.q=''; P.aq=''; ui.modal=mcPmModal(); render(); const q=document.getElementById('mc-pm-q'); if(q) q.focus(); return; }
   if(a==='mc-del-line'){ mcReadDraft(); MC.draft.lines.splice(+d.i,1); return render(); }
   if(a==='mc-save'){ if(VIEWER) return toast(VIEWER_MSG,1); mcReadDraft(); const dr=MC.draft; if(!dr.name) return toast('اكتب اسم المنتج',1);
     const lines=(dr.lines||[]).filter(l=>String(l.n||'').trim()).map(l=>{ const o={n:String(l.n).trim(), q:+l.q||0, u:l.u||'', s:l.s||'r'}; if(+l.mp>0) o.mp=+l.mp; if(+l.op>0) o.op=+l.op; return o; });
