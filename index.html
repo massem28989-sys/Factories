@@ -1289,7 +1289,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '22-12 · 14:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '22-12 · 20:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6154,11 +6154,24 @@ function midnightPlan(){ const out=[]; const byD=new Map(); const seen=new Set()
   // (ب) صرف اتعمل بين 12 و5 الفجر واتسجل على اليوم الجديد (لو مفيش علامة طلبيات)
   S.moves.forEach(m=>{ if(seen.has(m.id) || m.dir!=='out' || m.runId || m.reason!=='صرف للفروع') return; const t=mvTs(m); if(!t) return; const dt=new Date(t);
     if(ymdLocal(dt)!==m.date || dt.getHours()>=5) return; const x=new Date(m.date+'T12:00:00'); x.setDate(x.getDate()-1); const k=m.date+'>'+ymdLocal(x); (byD.get(k)||byD.set(k,[]).get(k)).push(m); });
+  // فرع بيتصرفله كل يوم بعد نص الليل (زي ليوا) وطلبية امبارح بتاعته متصرفة أصلًا ← ده صرف طلبية النهارده، تاريخه صح وما يتنقلش
+  byD.forEach((ms,k)=>{ const prev=k.split('>')[1]; const hasPrev={}; ms.forEach(m=>{ if(hasPrev[m.party]===undefined) hasPrev[m.party]=S.moves.filter(x=>x.dir==='out'&&!x.runId&&x.reason==='صرف للفروع'&&x.party===m.party&&x.date===prev).length>=5; });
+    byD.set(k, ms.filter(m=>seen.has(m.id)||!hasPrev[m.party])); });
   byD.forEach((ms,k)=>{ const [D,prev]=k.split('>'); if(ms.length<(ms.some(m=>seen.has(m.id))?1:5)) return;
     if(S.period && prev.slice(0,7)!==S.period) return;
     const prevN=S.moves.filter(m=>m.date===prev && m.dir==='out' && m.reason==='صرف للفروع' && !m.runId).length;
     out.push({D, prev, moves:ms, prevN, branches:new Set(ms.map(m=>m.party)).size}); });
   return out; }
+// عكس اللي فوق: صرف اتعمل الفجر واتنقل ليوم قبله بالغلط، والفرع ليه صرف تاني أصلًا في اليوم ده (أو سلسلة أيام ورا بعض بدأت بيوم كده)
+function nightBackPlan(){ const g=new Map();
+  S.moves.forEach(m=>{ if(m.dir!=='out'||m.runId||m.reason!=='صرف للفروع'||(S.period&&m.date.slice(0,7)!==S.period)) return; const t=mvTs(m); if(!t) return; const c=new Date(t), cd=ymdLocal(c);
+    const x=new Date(m.date+'T12:00:00'); x.setDate(x.getDate()+1); const nx=ymdLocal(x); const B=g.get(m.party)||g.set(m.party,new Map()).get(m.party); const e=B.get(m.date)||B.set(m.date,{nx,night:[],rest:[]}).get(m.date);
+    (c.getHours()<5&&cd===nx?e.night:e.rest).push(m); });
+  const out=[]; g.forEach((B,branch)=>{ let on=false, last=''; [...B.keys()].sort().forEach(D=>{ const e=B.get(D); if(last!==D) on=false;
+      if(e.night.length>=5 && e.rest.length>=5) on=true; if(e.night.length<5) on=false; if(on && e.nx.slice(0,7)===D.slice(0,7)) out.push({branch, D, to:e.nx, moves:e.night}); last=e.nx; }); });
+  return out; }
+function nightBackBanner(){ if(!isOwner()) return ''; const L=nightBackPlan(); if(!L.length) return '';
+  return `<div style="background:#FFF8EA;border:1px solid #F3D9A4;border-radius:10px;padding:10px 12px;margin:10px 16px"><b>⚠ صرف متسجل بتاريخ يوم قبل طلبيته</b><div class="hint" style="margin:4px 0 8px;line-height:1.8">${L.map(x=>`${esc(x.branch)}: ${x.moves.length} صنف متسجلين ${esc(x.D)} والصح ${esc(x.to)}`).join('<br>')}</div><button class="btn sm p" data-act="night-back">📅 رجّعهم ليومهم الصح</button></div>`; }
 function __oldMidnight(){ const out=[]; const byD=new Map();
   byD.forEach((ms,D)=>{ if(ms.length<5) return; const x=new Date(D+'T12:00:00'); x.setDate(x.getDate()-1); const prev=ymdLocal(x);
     if(S.period && prev.slice(0,7)!==S.period) return;
@@ -6451,6 +6464,7 @@ function viewBranchOrders(){
   </div>` : ''}
   ${BO.view==='shortages' ? `<div class="panel">
     <h2>بلاغات فروق الاستلام من الفروع <em>${BO.shortages.length} بلاغ</em><button class="btn sm" data-act="fs-audit" style="margin-inline-start:auto" title="يتأكد إن كل بلاغ «اتحل» اتعدّل صرفه وفاتورة الفرع">${BO.fsAuditBusy?'بيفحص…':'🔍 افحص البلاغات اللي اتحلت'}</button></h2>
+    ${nightBackBanner()}
     ${Array.isArray(BO.fsAudit)?(BO.fsAudit.length?`<div style="background:#FDECEC;border:1px solid #F0CACA;border-radius:10px;padding:10px 12px;margin:0 14px 10px">
       <b>⚠ ${BO.fsAudit.length} بلاغ اتعلّم «اتحل» بس فيه حاجة ما اتعدلتش</b>
       <div class="tblwrap" style="max-height:none;margin-top:6px"><table><thead><tr><th>الفرع</th><th>اليوم</th><th>الصنف</th><th>المشكلة</th><th></th></tr></thead><tbody>
@@ -15491,6 +15505,7 @@ async function _act(a,d){
       const target=n2(rec*cf), diff=n2(target-cur); if(Math.abs(diff)<0.005) continue;
       plan.push({it, m, cur, target, diff, cf}); }
     { const nd=(r.items||[]).filter(it=>{ const m=findMatchingLocalItem(it.name); return m && (+it.sentQty||0)>0 && boDispTotal(r.branch, m.id, D)<0.0005; });
+      if(nd.length && nightBackPlan().some(x=>x.branch===r.branch && x.to===D)){ alert(`⚠ طلبية ${r.branch} يوم ${D} متصرفة، بس صرفها متسجل بتاريخ اليوم اللي قبله.\n\n${isOwner()?'دوس «📅 رجّعهم ليومهم الصح» فوق جدول البلاغات، وبعدين':'خلي صاحب النظام يرجّع التاريخ من فوق جدول البلاغات، وبعدين'} حل البلاغ. ماتصرفش الطلبية تاني.`); return; }
       if(nd.length){ alert(`⛔ طلبية ${r.branch} يوم ${D} لسه ما اتصرفتش على السيستم في:\n${nd.slice(0,8).map(it=>'• '+boLabel(it.name)).join('\n')}\n\nاصرف الطلبية الأول من «طلبيات الفروع»، وبعدين ارجع حل البلاغ — عشان الصرف يتعدل على اللي الفرع استلمه، مش يتسجل مرتين.`); return; } }
     if(!plan.length){ if(!confirm(`مفيش حاجة تتعدل في الصرف${skip.length?` (${skip.join('، ')})`:''} — الصرف المتسجل مطابق للي الفرع استلمه.\n\nأعلّم البلاغ «اتحل»؟`)) return; return decideFactoryShortageReport(r.id,'resolved'); }
     BO.fsPick={id:r.id, plan, skip, ok:plan.map(()=>true), cq:plan.map(()=>'')}; ui.modal=fsPickModal(); return render(); }
@@ -15689,6 +15704,11 @@ async function _act(a,d){
     toast(`الجرد اتسجل ✓ — ${made} إنتاج زيادة · ${cut} تقليل · ${set} تسوية${pre?` · ${pre} استهلاك قبل البرنامج`:''}`);
     const back=P.fromCnt; if(back){ cntDraftClear(P.date); if(ui.cnt){ ui.cnt.vals={}; ui.cnt.parts={}; } }
     ui.pc={text:'',rows:[],scope:P.scope,date:pcDefaultDate(),when:P.when}; ui.modal=back?cntModal():null; render(); if(back) cntBind(); return; }
+  if(a==='night-back'){ if(!isOwner()) return toast('للمالك بس',1); const L=nightBackPlan(); if(!L.length) return toast('مفيش صرف محتاج يتنقل');
+    if(!confirm(L.map(x=>`• ${x.branch}: ${x.moves.length} صنف من ${x.D} ← ${x.to}`).join('\n')+'\n\nالكميات مش هتتغير — التاريخ بس، والإنتاج التلقائي معاه. هناخد نسخة احتياطية الأول. تكمل؟')) return;
+    const g=await guardBulk('ترجيع تاريخ صرف الفجر'); if(!g) return; let n=0;
+    L.slice().sort((x,y)=>y.D.localeCompare(x.D)).forEach(x=>{ n+=x.moves.length; moveDatesWithProduction(x.moves, x.to); });
+    await saveTx(); await logOp(g, L.map(x=>`${x.branch} ${x.moves.length} حركة ${x.D}→${x.to}`).join('، ')); toast(`✓ ${n} حركة رجعت لتاريخها الصح`); return render(); }
   if(a==='midnight-fix'){
     const MP=midnightPlan(); if(!MP.length) return toast('مفيش صرف بعد نص الليل');
     if(!confirm(MP.map(x=>`• ${x.moves.length} حركة صرف (${x.branches} فرع) متسجلة يوم ${x.D} وهي من طلبيات يوم ${x.prev} ← هتتنقل ليوم ${x.prev}`).join('\n')+'\n\nالإنتاج التلقائي بتاعها هيتنقل معاها، وفواتير الفروع مش هتتغير. هناخد نسخة احتياطية الأول. تكمل؟')) return;
