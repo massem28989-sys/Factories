@@ -97,6 +97,42 @@ table.gridcols tbody tr:hover td.hl{background:#EEF4F6}
 .chip{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:20px;background:#EEF2F4;color:var(--muted);white-space:nowrap}
 .chip.g{background:var(--greenbg);color:var(--green)} .chip.a{background:var(--amberbg);color:var(--amber)}
 .chip.r{background:var(--redbg);color:var(--red)} .chip.b{background:var(--brand-bg);color:var(--brand)}
+.mc-ed .mc-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+.mc-ed .mc-title{font-size:18px;font-weight:700;border:1px solid transparent;background:transparent;padding:6px 8px;border-radius:8px;min-width:260px;flex:1;max-width:520px}
+.mc-ed .mc-title:hover,.mc-ed .mc-title:focus{border-color:var(--line);background:#fff}
+.mc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:5}
+.mc-kpis>div{padding:12px 16px;border-inline-start:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.mc-kpis>div:first-child{border-inline-start:0}
+.mc-kpis label{font-size:11.5px;color:var(--muted)} .mc-kpis b{font-size:24px;font-variant-numeric:tabular-nums} .mc-kpis small{font-size:11px;color:var(--muted)}
+.mc-kpis input{font-size:20px;font-weight:700;width:100%;max-width:160px;padding:4px 8px}
+@media(max-width:760px){.mc-kpis{grid-template-columns:repeat(2,1fr)}}
+.mc-warn{margin:12px 16px 0;padding:9px 12px;border-radius:8px;background:#FFF8EA;border:1px solid #F3D9A4;font-size:13px;line-height:1.7}
+.mc-ed .tblwrap{max-height:none;overflow:visible} .mc-tbl{width:100%} .mc-tbl td{vertical-align:middle;padding-top:8px;padding-bottom:8px}
+.mc-tbl tr.mc-sec td{background:#FAF6F6;font-weight:700;padding:8px 12px} .mc-tbl tr.mc-sec td>*{vertical-align:middle}
+.mc-tbl tr.mc-sec td span{font-size:14px} .mc-tbl tr.mc-sec td b{font-weight:600;color:var(--muted);font-size:12.5px;margin-inline-start:10px} .mc-tbl tr.mc-sec .btn{float:inline-end}
+.mc-tbl tr.mc-stale{background:#FFFBF0} .mc-tbl tr.mc-miss{background:#FDF4F4}
+.mc-nm{min-width:220px} .mc-nmrow{display:flex;gap:6px;align-items:center} .mc-nmrow b{font-weight:600}
+.mc-sub{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
+.mc-ico{border:1px solid var(--line);background:#fff;border-radius:6px;width:26px;height:26px;line-height:22px;cursor:pointer;color:var(--muted);font-size:14px;flex:none}
+.mc-ico:hover{color:var(--brand);border-color:var(--brand)} .mc-del:hover{color:#A32D2D;border-color:#A32D2D}
+.mc-qty{display:flex;align-items:center;gap:6px} .mc-qty input{width:80px} .mc-qty span{font-size:12px;color:var(--muted)}
+.mc-price{display:inline-flex;align-items:baseline;gap:4px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+.mc-price:hover{border-color:var(--brand)} .mc-pv{font-weight:700;font-variant-numeric:tabular-nums} .mc-pu{font-size:11px;color:var(--muted)} .mc-pe{font-size:11px;color:var(--brand);margin-inline-start:4px}
+.mc-sh{min-width:90px} .mc-sh span{font-size:11px;color:var(--muted)} .mc-bar{height:5px;background:#EEF2F4;border-radius:3px;overflow:hidden;margin-bottom:3px} .mc-bar i{display:block;height:100%;background:var(--brand);opacity:.7}
+.mc-foot{display:grid;grid-template-columns:2fr 1fr;gap:16px;padding:14px 16px;border-top:1px solid var(--line)} .mc-foot label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+@media(max-width:760px){.mc-foot{grid-template-columns:1fr}}
+.mc-sugs{display:flex;gap:6px;flex-wrap:wrap} .mc-sug{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;font:inherit;min-width:78px}
+.mc-sug:hover{border-color:var(--brand)} .mc-sug small{font-size:10.5px;color:var(--muted)} .mc-sug b{font-variant-numeric:tabular-nums}
+.mc-pm .mc-pmnow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 16px;background:#FAF6F6;border-bottom:1px solid var(--line)} .mc-pmnow label{display:block;font-size:11px;color:var(--muted)} .mc-pmnow b{font-size:22px}
+.mc-tabs{display:flex;border-bottom:1px solid var(--line);padding:0 12px} .mc-tabs button{border:0;background:none;padding:10px 12px;cursor:pointer;font:inherit;color:var(--muted);border-bottom:2px solid transparent}
+.mc-tabs button.on{color:var(--brand);border-bottom-color:var(--brand);font-weight:700}
+.mc-blk{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px} .mc-blk h4{margin:0 0 4px;font-size:14px} .mc-blk p{margin:0 0 8px}
+.mc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .mc-hist{font-size:12px;color:var(--muted);margin-top:8px}
+.mc-cands{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+.mc-cand{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.mc-cand.on{border-color:#15803D;background:#F4FAF4} .mc-cand small{display:block;font-size:11px;color:var(--muted)} .mc-cp{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mc-kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px} @media(max-width:760px){.mc-kpi-row{grid-template-columns:repeat(2,1fr)}}
+
 .lowrow{background:var(--redbg)}
 .pos{color:var(--green)} .neg{color:var(--red)} .zero{color:var(--muted)}
  
@@ -1251,7 +1287,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '21-12 · 21:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '22-12 · 11:40'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -1361,7 +1397,7 @@ let AUTH=(()=>{ try{ return JSON.parse(localStorage.getItem(AUTH_KEY)||'null'); 
 let PROFILE=null, AUTH_REQUIRED=false, AUTH_TABLE_READY=false;
 // حساب «متابع»: بيشوف كل حاجة في كل المصانع من غير أي تعديل. القفل الحقيقي في القاعدة (سياسات RLS) — ده بس عشان الشاشة ماتسمحش بالتعديل
 var VIEWER=false;
-const VIEW_OK=new Set(['tab','mc-open','mc-only-miss','mc-back','mc-prices','mc-refresh','mc-xlsx','mv-more','ui-look','switch-fac','jump','today-go','cnt-loc','cnt-by','closed-xlsx','export','cat','switch-fac','toggle-lang','logout','login','login-screen','reload','cancel','copy-link','why-bal','db-pull','db-pull-quiet','bo-fetch','bo-day','bo-range-toggle','bo-edit-mode','bo-edit-br','bo-raw','bo-log','bo-odd','bo-audit','bo-rev-sort','hc-open','archive-size','check-db-size','inv-view','sup-open','edit-recipe','po-lang','po-img','po-download','po-share','do-print','print-move','settlement-print-one','cnt-print','ko-bview','ko-cat','ko-refresh','pc-parse','bo-recv','bo-recv-refresh','users-refresh','backups-refresh','inbox-refresh','dashboard-refresh','rr-close','pk-close','bkp-close']);
+const VIEW_OK=new Set(['tab','mc-pm-open','mc-pm-tab','mc-open','mc-only-miss','mc-back','mc-prices','mc-refresh','mc-xlsx','mv-more','ui-look','switch-fac','jump','today-go','cnt-loc','cnt-by','closed-xlsx','export','cat','switch-fac','toggle-lang','logout','login','login-screen','reload','cancel','copy-link','why-bal','db-pull','db-pull-quiet','bo-fetch','bo-day','bo-range-toggle','bo-edit-mode','bo-edit-br','bo-raw','bo-log','bo-odd','bo-audit','bo-rev-sort','hc-open','archive-size','check-db-size','inv-view','sup-open','edit-recipe','po-lang','po-img','po-download','po-share','do-print','print-move','settlement-print-one','cnt-print','ko-bview','ko-cat','ko-refresh','pc-parse','bo-recv','bo-recv-refresh','users-refresh','backups-refresh','inbox-refresh','dashboard-refresh','rr-close','pk-close','bkp-close']);
 const viewerAllowed = a => VIEW_OK.has(a) || (/-(export|copy|print|open|refresh)$/.test(a) || /^(print-|count-print-|settlement-history-open)/.test(a));
 const VIEWER_MSG='👁 حسابك للعرض بس — مينفعش تعدّل أو تسجّل حاجة';
 function viewerGuard(){ if(VIEWER) throw new Error(VIEWER_MSG); }
@@ -7061,13 +7097,13 @@ function mcSources(name){ const k=mcKey(name), out=[]; const D=MC.data||{};
   const pr=(D.products||[]).find(p=>mcKey(p.name)===k); if(pr) out.push({ref:'p:'+pr.id, kind:'وصفة', p:null, u:pr.yu||'', prod:pr});
   (MC.cat||[]).filter(c=>mcKey(c.name)===k && +c.price>0).forEach(c=>out.push({ref:'c:'+c.name, kind:'كتالوج الفروع', p:+c.price, u:c.unit||'', at:c.priceAt||''}));
   (S.items||[]).filter(i=>mcKey(i.name)===k && +i.price>0).forEach(i=>out.push({ref:'f:'+i.id, kind:'كارت المصنع', p:+i.price, u:i.unit||'', at:today()}));
-  const L=(D.prices||{})[k]; if(L && +L.p>0) out.push({ref:'m:'+k, kind:L.src||'قايمة أسعار', p:+L.p, u:L.u||'', at:L.at||''});
+  const L=(D.prices||{})[k]; if(L && +L.p>0) out.push({ref:'m:'+k, kind:L.src||'قايمة أسعار', p:+L.p, u:L.u||'', at:L.at||'', nm:L.n, nc:!!L.nc||L.src==='سعر ثابت'});
   return out; }
 function mcRefSource(ref){ if(!ref) return null; const [t,...r]=ref.split(':'); const id=r.join(':'); const D=MC.data||{};
   if(t==='p'){ const pr=(D.products||[]).find(p=>p.id===id); return pr?{ref, kind:'وصفة', u:pr.yu||'', prod:pr}:null; }
   if(t==='c'){ const c=(MC.cat||[]).find(x=>x.name===id); return c?{ref, kind:'كتالوج الفروع', p:+c.price||0, u:c.unit||'', at:c.priceAt||'', nm:c.name}:null; }
   if(t==='f'){ const i=item(id); return i?{ref, kind:'كارت المصنع', p:+i.price||0, u:i.unit||'', at:today(), nm:i.name}:null; }
-  if(t==='m'){ const L=(D.prices||{})[id]; return L?{ref, kind:L.src||'قايمة أسعار', p:+L.p||0, u:L.u||'', at:L.at||'', nm:L.n}:null; }
+  if(t==='m'){ const L=(D.prices||{})[id]; return L?{ref, kind:L.src||'قايمة أسعار', p:+L.p||0, u:L.u||'', at:L.at||'', nm:L.n, nc:!!L.nc||L.src==='سعر ثابت'}:null; }
   return null; }
 // السعر اللي هيتحسب بيه السطر: الربط اليدوي ← وصفة فرعية ← الأحدث
 function mcPrice(line, seen){ const k=mcKey(line.n); const D=MC.data||{};
@@ -7078,7 +7114,7 @@ function mcPrice(line, seen){ const k=mcKey(line.n); const D=MC.data||{};
       src=dated[0] || all.find(x=>x.kind==='كارت المصنع') || null; } }
   if(src && src.prod){ seen=seen||new Set(); if(seen.has(src.prod.id)) return {p:0, kind:'⚠ الوصفة بتدخل في نفسها', u:''}; seen.add(src.prod.id);
     const c=mcCost(src.prod, seen); const y=+src.prod.yield||1; return {p:n2x(c.total/y), kind:'وصفة', u:src.prod.yu||'', at:'', sub:src.prod}; }
-  if(src){ const cv=((D.conv||{})[k]); if(cv && +cv.f>0 && !src.prod){ return {...src, p:n2x(src.p/cv.f), u:cv.u||'حبة', srcU:src.u, srcP:src.p, cf:+cv.f, kind:src.kind}; } return src; }
+  if(src){ const cv=((D.conv||{})[k]); if(cv && +cv.f>0 && !src.prod && !src.nc){ return {...src, p:n2x(src.p/cv.f), u:cv.u||'حبة', srcU:src.u, srcP:src.p, cf:+cv.f, kind:src.kind}; } return src; }
   if(+line.mp>0) return {p:+line.mp, kind:'رقم قديم من الريسبي', u:line.u||'', at:'', old:true};
   return null; }
 const n2x=v=>Math.round((+v||0)*1e4)/1e4;
@@ -7113,52 +7149,107 @@ function viewMenuCost(){
       <div class="hint" style="line-height:1.8;margin-bottom:10px">سعر كل خامة بيتجاب لوحده من <b>آخر تحديث</b>: كتالوج الفروع (آخر سعر اتبعت للفروع) أو كارت أصناف المصنع أو قايمة أسعار ترفعها (زي آخر سعر شراء للتعبئة). عشان تسعّر منتج جديد بسرعة: افتح منتج شبهه ودوس <b>«نسخة»</b> وغيّر اللي مختلف.</div>
       ${MC.err?`<div class="chip r" style="margin-bottom:8px">${esc(MC.err)}</div>`:''}
       ${!P.length?`<div class="empty" style="padding:22px">لسه مفيش منتجات. <button class="btn p" data-act="mc-import">📥 استورد ريسبي الفروع 08-2026 (40 منتج + أسعار التعبئة)</button></div>`:`
+      ${(()=>{ const all=P.map(p=>({p,c:mcCost(p)})); const ws=all.filter(x=>+x.p.sell>0); const avg=ws.length?ws.reduce((a,x)=>a+x.c.total/x.p.sell,0)/ws.length:null;
+        const stK=new Set(); P.forEach(p=>(p.lines||[]).forEach(l=>{ if(mcStale(mcPrice(l))) stK.add(mcKey(l.n)); }));
+        return `<div class="mc-kpi-row"><div class="card"><div class="k">المنتجات</div><div class="v">${P.length}</div></div>
+          <div class="card"><div class="k">متوسط نسبة التكلفة</div><div class="v" style="color:${mcPctCol(avg)}">${mcPctTxt(avg)}</div><div class="hint" style="font-size:11px">${ws.length} منتج ليهم سعر بيع</div></div>
+          <div class="card"><div class="k">من غير سعر بيع</div><div class="v">${P.length-ws.length}</div></div>
+          <div class="card"><div class="k">أسعار قديمة أو من غير تاريخ</div><div class="v" style="color:${stK.size?'#B45309':'inherit'}">${stK.size}</div><div class="hint" style="font-size:11px">أقدم من ${MC_STALE} يوم — افتح المنتج وحدّثها</div></div></div>`; })()}
       <input type="search" id="mc-q" placeholder="🔎 دوّر على منتج…" value="${esc(MC.q)}" style="width:100%;max-width:340px;margin-bottom:10px">
       <div class="tblwrap"><table><thead><tr><th>المنتج</th><th class="n">خامات</th><th class="n">تعبئة</th><th class="n">التكلفة</th><th class="n">سعر البيع</th><th class="n">نسبة التكلفة</th><th></th></tr></thead><tbody>
       ${list.map(({p,c})=>{ const pct=+p.sell>0?c.total/p.sell:null; const col=pct==null?'':pct>0.4?'#A32D2D':pct>0.33?'#B45309':'#15803D';
-        return `<tr><td><a href="#" data-act="mc-open" data-id="${esc(p.id)}" style="font-weight:600;color:inherit;text-decoration:none">${esc(p.name)}</a>${c.miss?` <span class="chip r" style="padding:1px 6px" title="خامات من غير سعر — التكلفة ناقصة">⚠ ${c.miss} من غير سعر</span>`:''}${+p.yield>0?` <span class="chip" style="padding:1px 6px">وصفة فرعية · ${fmtP(p.yield)} ${esc(p.yu||'')}</span>`:''}</td>
+        return `<tr><td><a href="#" data-act="mc-open" data-id="${esc(p.id)}" style="font-weight:600;color:inherit;text-decoration:none">${esc(p.name)}</a>${c.miss?` <span class="chip r" style="padding:1px 6px" title="خامات من غير سعر — التكلفة ناقصة">⚠ ${c.miss} من غير سعر</span>`:''}${(()=>{ const n=c.rows.filter(r=>mcStale(r.s)).length; return n?` <span class="chip a" style="padding:1px 6px" title="أسعار أقدم من ${MC_STALE} يوم أو من غير تاريخ">🕒 ${n} سعر قديم</span>`:''; })()}${+p.yield>0?` <span class="chip" style="padding:1px 6px">وصفة فرعية · ${fmtP(p.yield)} ${esc(p.yu||'')}</span>`:''}</td>
           <td class="n">${fmt(c.raw)}</td><td class="n">${fmt(c.pack)}</td><td class="n"><b>${fmt(c.total)}</b></td><td class="n">${+p.sell>0?fmt(p.sell):'—'}</td>
           <td class="n" style="color:${col};font-weight:700">${pct==null?'—':Math.round(pct*1000)/10+'%'}</td>
           <td style="white-space:nowrap"><button class="btn sm" data-act="mc-open" data-id="${esc(p.id)}">فتح</button> <button class="btn sm" data-act="mc-copy" data-id="${esc(p.id)}">نسخة</button></td></tr>`; }).join('')}
       </tbody></table></div>`}
     </div></div>`; }
 
-function mcLineRow(l, i, r){ const s=r.s; const u=(s&&s.u)||l.u||'';
-  const chip=!s?`<span class="chip r" style="padding:1px 6px">من غير سعر</span>`:`<span class="chip ${s.old?'a':s.kind==='وصفة'?'':'g'}" style="padding:1px 6px" title="${esc((s.nm?s.nm+' · ':'')+(s.at?'آخر تحديث '+s.at:''))}">${esc(s.kind)}${s.at&&s.at!==today()?' · '+esc(s.at):''}</span>`;
-  return `<tr><td><input type="text" list="mc-names" data-mcf="n" data-i="${i}" value="${esc(l.n)}" style="width:100%;min-width:200px"></td>
-    <td><input type="number" step="any" min="0" data-mcf="q" data-i="${i}" value="${esc(String(l.q??''))}" style="width:80px"></td>
-    <td>${esc(u)}${l.u && u && mcKey(l.u)!==mcKey(u)?` <span class="hint" title="الريسبي القديم كان كاتبها ${esc(l.u)}">(كان ${esc(l.u)})</span>`:''}</td>
-    <td class="n">${s?fmtP(s.p):'—'}<div>${chip}</div></td>
-    <td><input type="number" step="any" min="0" data-mcf="op" data-i="${i}" value="${+l.op>0?esc(String(l.op)):''}" placeholder="—" title="سعر يدوي للسطر ده بس (فاضي = من المصدر)" style="width:76px"></td>
-    <td class="n"><b id="mc-c-${i}">${fmt(r.c)}</b></td>
-    <td><button class="btn sm" data-act="mc-del-line" data-i="${i}" title="شيل السطر">×</button></td></tr>`; }
-function mcEditView(){ const d=MC.draft; const c=mcCost(d); const pct=+d.sell>0?c.total/d.sell:null;
-  const sec=(k,title)=>{ const rows=c.rows.map((r,i)=>({r,i})).filter(x=>(x.r.l.s||'r')===k);
-    return `<h4 style="margin:14px 0 6px">${title} <span class="hint" style="font-weight:400">— <span id="mc-t-${k}">${fmt(k==='p'?c.pack:c.raw)}</span> درهم</span></h4>
-      <div class="tblwrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th class="n">سعر الوحدة · المصدر</th><th>سعر يدوي</th><th class="n">التكلفة</th><th></th></tr></thead><tbody>
-      ${rows.map(x=>mcLineRow(x.r.l, x.i, x.r)).join('')||`<tr><td colspan="7" class="hint">مفيش سطور</td></tr>`}</tbody></table></div>
-      <button class="btn sm" data-act="mc-add-line" data-s="${k}" style="margin-top:6px">+ ${k==='p'?'تعبئة':'خامة'}</button>`; };
-  return `<div class="panel"><h2>${d._new?'منتج جديد':'تعديل تسعير'} <em>${esc(d.name||'')}</em>
-      <button class="btn sm" data-act="mc-back" style="margin-inline-start:auto">← رجوع للقايمة</button></h2>
-    <div class="pad">
-      <datalist id="mc-names">${mcNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-      <div class="grid">
-        <div style="grid-column:span 2"><label class="f">اسم المنتج</label><input type="text" id="mc-name" value="${esc(d.name||'')}" style="width:100%"></div>
-        <div><label class="f">سعر البيع (درهم)</label><input type="number" step="any" min="0" id="mc-sell" value="${+d.sell>0?esc(String(d.sell)):''}" style="width:100%"></div>
-        <div><label class="f">لو وصفة فرعية: بتطلّع كام؟ <span class="hint">(اختياري)</span></label><div style="display:flex;gap:6px"><input type="number" step="any" min="0" id="mc-yield" value="${+d.yield>0?esc(String(d.yield)):''}" placeholder="مثلًا 2" style="flex:1;min-width:0"><input type="text" id="mc-yu" value="${esc(d.yu||'')}" placeholder="كيلو" style="width:80px"></div></div>
-      </div>
-      ${sec('r','🥩 الخامات')}${sec('p','📦 التعبئة')}
-      <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
-        <div class="card"><div class="k">خامات</div><div class="v" id="mc-t-r2">${fmt(c.raw)}</div></div>
-        <div class="card"><div class="k">تعبئة</div><div class="v" id="mc-t-p2">${fmt(c.pack)}</div></div>
-        <div class="card"><div class="k">إجمالي التكلفة</div><div class="v" id="mc-t-tot">${fmt(c.total)}</div>${c.miss?`<div class="s" style="color:#A32D2D">⚠ ناقصها ${c.miss} سعر</div>`:''}</div>
-        <div class="card"><div class="k">نسبة التكلفة من البيع</div><div class="v" id="mc-t-pct">${pct==null?'—':Math.round(pct*1000)/10+'%'}</div>${+d.yield>0?`<div class="s">الوحدة = ${fmtP(n2x(c.total/d.yield))} لكل ${esc(d.yu||'وحدة')}</div>`:''}</div>
-      </div>
-      <h4 style="margin:14px 0 6px">سعر البيع المقترح حسب نسبة التكلفة</h4>
-      <div class="tblwrap"><table><thead><tr>${MC_PCTS.map(x=>`<th class="n">${Math.round(x*100)}%</th>`).join('')}</tr></thead><tbody><tr>${MC_PCTS.map((x,j)=>`<td class="n" id="mc-sg-${j}">${fmt(c.total/x)}</td>`).join('')}</tr></tbody></table></div>
-    </div>
-    <div class="foot" style="display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn p" data-act="mc-save">حفظ</button><button class="btn" data-act="mc-copy" data-id="${esc(d.id)}" ${d._new?'disabled':''}>نسخة منه</button><button class="btn" data-act="mc-back">إلغاء</button>${!d._new?`<button class="btn danger" data-act="mc-del" style="margin-inline-start:auto">حذف المنتج</button>`:''}</div></div>`; }
+// عمر السعر بالأيام (null = من غير تاريخ)
+function mcAge(at){ if(!at) return null; const t=Date.parse(String(at).slice(0,10)); if(!isFinite(t)) return null; return Math.max(0,Math.round((Date.parse(today())-t)/864e5)); }
+const MC_STALE=45;
+function mcAgeChip(s){ if(!s) return `<span class="chip r">من غير سعر</span>`; if(s.kind==='وصفة') return `<span class="chip b">وصفة فرعية</span>`; if(s.kind==='سعر يدوي للسطر ده') return `<span class="chip b">سعر خاص بالمنتج ده</span>`;
+  if(s.kind==='كارت المصنع') return `<span class="chip g">كارت المصنع · لحظي</span>`; const a=mcAge(s.at);
+  if(a==null) return `<span class="chip a" title="المصدر ده مالوش تاريخ تحديث — اتأكد إن السعر لسه صح">${esc(s.kind)} · من غير تاريخ</span>`;
+  return `<span class="chip ${a>MC_STALE?'a':'g'}" title="آخر تحديث ${esc(String(s.at).slice(0,10))}">${esc(s.kind)} · ${a===0?'النهارده':a===1?'امبارح':'من '+a+' يوم'}</span>`; }
+function mcStale(s){ if(!s||s.kind==='وصفة'||s.kind==='كارت المصنع'||s.kind==='سعر يدوي للسطر ده') return false; const a=mcAge(s.at); return a==null||a>MC_STALE; }
+function mcUsedIn(n){ const k=mcKey(n); return ((MC.data||{}).products||[]).filter(p=>(p.lines||[]).some(l=>mcKey(l.n)===k)); }
+const mcPctCol=p=>p==null?'var(--muted)':p>0.4?'#A32D2D':p>0.33?'#B45309':'#15803D';
+const mcPctTxt=p=>p==null?'—':(Math.round(p*1000)/10)+'%';
 
+function mcLineRow(l, i, r, tot){ const s=r.s; const u=(s&&s.u)||l.u||''; const share=tot>0?r.c/tot:0; const st=mcStale(s);
+  const sub=s&&s.nm&&mcKey(s.nm)!==mcKey(l.n)?`<div class="mc-sub">↳ ${esc(s.nm)}</div>`:(s&&s.sub?`<div class="mc-sub">↳ وصفة «${esc(s.sub.name)}»</div>`:'');
+  return `<tr class="${!s?'mc-miss':st?'mc-stale':''}">
+    <td class="mc-nm"><div class="mc-nmrow"><b>${esc(l.n||'— صنف جديد —')}</b><button class="mc-ico" data-act="mc-pm-open" data-i="${i}" data-tab="swap" title="استبدل الخامة دي بصنف تاني">⇄</button></div>${sub}</td>
+    <td><div class="mc-qty"><input type="number" step="any" min="0" data-mcf="q" data-i="${i}" value="${esc(String(l.q??''))}"><span>${esc(u)}</span></div>${l.u && u && mcKey(l.u)!==mcKey(u)&&!s?.cf?`<div class="mc-sub" title="الريسبي القديم كان كاتبها ${esc(l.u)}">كانت ${esc(l.u)}</div>`:''}</td>
+    <td><button class="mc-price" data-act="mc-pm-open" data-i="${i}" title="غيّر السعر أو مصدره"><span class="mc-pv">${s?fmtP(s.p):'—'}</span><span class="mc-pu">${s?'/ '+esc(u):''}</span><span class="mc-pe">✎</span></button><div style="margin-top:3px">${mcAgeChip(s)}</div>${s&&s.cf?`<div class="mc-sub">${fmtP(s.srcP)} / ${esc(s.srcU||'')} ÷ ${fmtP(s.cf)}</div>`:''}</td>
+    <td class="n"><b id="mc-c-${i}">${fmt(r.c)}</b></td>
+    <td class="mc-sh"><div class="mc-bar"><i style="width:${Math.min(100,Math.round(share*100))}%"></i></div><span id="mc-sh-${i}">${Math.round(share*100)}%</span></td>
+    <td><button class="mc-ico mc-del" data-act="mc-del-line" data-i="${i}" title="شيل السطر">×</button></td></tr>`; }
+
+function mcEditView(){ const d=MC.draft; const c=mcCost(d); const sell=+d.sell||0; const pct=sell>0?c.total/sell:null; const gp=sell>0?sell-c.total:null;
+  const stale=c.rows.filter(r=>mcStale(r.s)).length;
+  const sec=(k,title)=>{ const rows=c.rows.map((r,i)=>({r,i})).filter(x=>(x.r.l.s||'r')===k); const sum=k==='p'?c.pack:c.raw;
+    return `<tr class="mc-sec"><td colspan="6"><span>${title}</span><b><span id="mc-t-${k}">${fmt(sum)}</span> درهم</b><button class="btn sm" data-act="mc-add-line" data-s="${k}">+ ${k==='p'?'تعبئة':'خامة'}</button></td></tr>
+      ${rows.map(x=>mcLineRow(x.r.l, x.i, x.r, c.total)).join('')||`<tr><td colspan="6" class="hint" style="padding:10px 12px">مفيش سطور</td></tr>`}`; };
+  return `<div class="panel mc-ed">
+    <div class="mc-head">
+      <button class="btn sm" data-act="mc-back">→ المنتجات</button>
+      <input type="text" id="mc-name" class="mc-title" value="${esc(d.name||'')}" placeholder="اسم المنتج">
+      ${d._dirty?`<span class="chip a">تعديلات مش محفوظة</span>`:''}
+      <span style="margin-inline-start:auto;display:flex;gap:6px"><button class="btn p" data-act="mc-save">💾 حفظ</button><button class="btn" data-act="mc-copy" data-id="${esc(d.id)}" ${d._new?'disabled':''}>نسخة</button>${!d._new?`<button class="btn danger" data-act="mc-del">حذف</button>`:''}</span></div>
+    <div class="mc-kpis">
+      <div><label>إجمالي التكلفة</label><b id="mc-t-tot">${fmt(c.total)}</b><small>خامات <span id="mc-t-r2">${fmt(c.raw)}</span> · تعبئة <span id="mc-t-p2">${fmt(c.pack)}</span></small></div>
+      <div><label>سعر البيع</label><input type="number" step="any" min="0" id="mc-sell" value="${sell>0?esc(String(d.sell)):''}" placeholder="اكتب السعر"></div>
+      <div><label>الربح الإجمالي</label><b id="mc-t-gp">${gp==null?'—':fmt(gp)}</b><small>للقطعة</small></div>
+      <div><label>نسبة التكلفة</label><b id="mc-t-pct" style="color:${mcPctCol(pct)}">${mcPctTxt(pct)}</b><small>المستهدف 30–35%</small></div>
+    </div>
+    ${c.miss||stale?`<div class="mc-warn">${c.miss?`⚠ <b>${c.miss}</b> خامة من غير سعر — التكلفة ناقصة. `:''}${stale?`🕒 <b>${stale}</b> سعر قديم أو من غير تاريخ (متعلّم بالأصفر) — دوس على السعر وحدّثه لو اتغير.`:''}</div>`:''}
+    <div class="tblwrap"><table class="mc-tbl"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th class="n">التكلفة</th><th>من التكلفة</th><th></th></tr></thead><tbody>
+      ${sec('r','🥩 الخامات')}${sec('p','📦 التعبئة')}</tbody></table></div>
+    <div class="mc-foot">
+      <div><label>سعر البيع المقترح (دوس عليه يتكتب)</label><div class="mc-sugs">${MC_PCTS.map((x,j)=>`<button class="mc-sug" data-act="mc-set-sell" data-v="${n2(c.total/x)}"><small>تكلفة ${Math.round(x*100)}%</small><b id="mc-sg-${j}">${fmt(c.total/x)}</b></button>`).join('')}</div></div>
+      <div class="mc-yield"><label>وصفة فرعية؟ <span class="hint">(لو المنتج ده بيدخل في منتجات تانية زي الرز)</span></label><div style="display:flex;gap:6px;align-items:center"><span>بتطلّع</span><input type="number" step="any" min="0" id="mc-yield" value="${+d.yield>0?esc(String(d.yield)):''}" placeholder="—" style="width:80px"><input type="text" id="mc-yu" value="${esc(d.yu||'')}" placeholder="كيلو" style="width:80px">${+d.yield>0?`<span class="hint">= ${fmtP(n2x(c.total/d.yield))} للـ${esc(d.yu||'وحدة')}</span>`:''}</div></div>
+    </div></div>`; }
+
+// 💲 نافذة السعر: مصدر السعر لكل المنتجات / سعر جديد / سعر للمنتج ده بس / استبدال الخامة / تحويل الوحدة
+function mcFind(q, sec){ const k=mcKey(q); if(!k) return mcSuggest(MC.draft&&MC.pm?MC.draft.lines[MC.pm.i].n:'', sec).map(x=>({...x})); const out=[]; const T=k.split(' ').filter(Boolean);
+  const add=(nm,ref,p,u,kind,at)=>{ const K=mcKey(nm); if(T.every(t=>K.includes(t))) out.push({nm,ref,p,u,kind,at}); };
+  (MC.cat||[]).forEach(c=>add(c.name,'c:'+c.name,+c.price||0,c.unit||'','كتالوج الفروع',c.priceAt||''));
+  (S.items||[]).forEach(i=>add(i.name,'f:'+i.id,+i.price||0,i.unit||'','كارت المصنع',today()));
+  Object.entries((MC.data||{}).prices||{}).forEach(([pk,L])=>L&&add(L.n,'m:'+pk,+L.p||0,L.u||'',L.src||'قايمة أسعار',L.at||''));
+  ((MC.data||{}).products||[]).filter(p=>+p.yield>0).forEach(p=>add(p.name,'p:'+p.id,0,p.yu||'','وصفة',''));
+  const seen=new Set(); return out.filter(x=>{ const s=x.ref; if(seen.has(s)) return false; seen.add(s); return true; }).slice(0,14); }
+function mcPmModal(){ const P=MC.pm, d=MC.draft; if(!P||!d) return null; const l=d.lines[P.i]; if(!l) return null; const k=mcKey(l.n); const D=MC.data;
+  const s=mcPrice(l); const base=mcPrice({...l,op:0}); const al=(D.alias||{})[k]||''; const used=mcUsedIn(l.n); const cv=(D.conv||{})[k]||{};
+  const u=(s&&s.u)||l.u||''; const tab=P.tab||'price';
+  const cands=(()=>{ const m=new Map(); const push=x=>{ if(x&&x.ref&&!m.has(x.ref)) m.set(x.ref,x); };
+    if(tab!=='swap' && !P.q){ if(al) push({...mcRefSource(al), cur:true}); mcSources(l.n).forEach(x=>push({...x, nm:x.nm||(x.prod&&x.prod.name)||l.n})); } (P.q?mcFind(P.q):mcSuggest(l.n, l.s)).forEach(x=>push({...x, kind:x.kind==='كتالوج'?'كتالوج الفروع':x.kind==='المصنع'?'كارت المصنع':x.kind}));
+    return [...m.values()]; })();
+  const curRef=al || (base&&base.ref) || '';
+  const candRow=x=>{ const on=x.ref===curRef; const ag=mcAge(x.at); const a=x.kind==='كارت المصنع'?'لحظي':x.prod?'وصفة':ag==null?'من غير تاريخ':ag===0?'النهارده':ag===1?'امبارح':'من '+ag+' يوم';
+    return `<div class="mc-cand${on?' on':''}"><div><b>${esc(x.nm||'')}</b><small>${esc(x.kind||'')} · ${a}</small></div><div class="mc-cp">${x.p>0?fmtP(x.p)+' <small>/ '+esc(x.u||'')+'</small>':x.prod?'وصفة':'—'}</div>
+      ${tab==='swap'?`<button class="btn sm ${on?'':'p'}" data-act="mc-pm-swap" data-n="${esc(x.nm||'')}">${'ده الصنف'}</button>`:(on?`<span class="chip g">المستخدم دلوقتي</span>`:`<button class="btn sm p" data-act="mc-pm-use" data-ref="${esc(x.ref)}">استخدمه</button>`)}</div>`; };
+  const tabs=[['price','💲 السعر'],['src','🔗 مصدر السعر'],['swap','⇄ استبدال الخامة']];
+  return `<div class="modal" data-close="1"><div class="box mc-pm" style="max-width:640px">
+    <h3>${esc(l.n||'صنف جديد')} <small class="hint" style="font-weight:400">داخل في ${used.length} منتج</small></h3>
+    <div class="mc-pmnow"><div><label>السعر المحسوب دلوقتي</label><b>${s?fmtP(s.p):'—'}</b> <span>${s?'/ '+esc(u):''}</span></div><div>${mcAgeChip(s)}${s&&s.nm?`<div class="mc-sub">${esc(s.nm)}</div>`:''}</div></div>
+    <div class="mc-tabs">${tabs.map(([t,lb])=>`<button class="${t===tab?'on':''}" data-act="mc-pm-tab" data-t="${t}">${lb}</button>`).join('')}</div>
+    <div class="pad">
+    ${tab==='price'?`
+      <div class="mc-blk"><h4>سعر جديد — لكل المنتجات</h4><p class="hint">لو قايمة أسعار الفروع مش متحدثة: اكتب السعر الصح وهيتسجل بتاريخ النهارده ويتطبق على الـ${used.length} منتج.</p>
+        <div class="mc-row"><input type="number" step="any" min="0" id="mc-pm-p" placeholder="${base?fmtP(base.p):'السعر'}" style="width:120px"><span>درهم لكل</span><input type="text" id="mc-pm-u" value="${esc(u||'')}" style="width:80px"><button class="btn p" data-act="mc-pm-price">حفظ السعر</button></div>
+        ${(()=>{ const L=(D.prices||{})[k]; const H=(L&&L.hist)||[]; return H.length?`<div class="mc-hist">السعر قبل كده: ${H.slice(-4).reverse().map(h=>`${fmtP(h.p)} <small>(${esc(String(h.at||'').slice(0,10)||'—')})</small>`).join(' ← ')}</div>`:''; })()}</div>
+      <div class="mc-blk"><h4>سعر خاص للمنتج ده بس</h4><p class="hint">مثلًا لو الصنف ده بيتشرى بسعر مختلف للمنتج ده. باقي المنتجات مش هتتأثر.</p>
+        <div class="mc-row"><input type="number" step="any" min="0" id="mc-pm-op" value="${+l.op>0?esc(String(l.op)):''}" placeholder="—" style="width:120px"><span>درهم لكل ${esc(u||'وحدة')}</span><button class="btn" data-act="mc-pm-op">تطبيق</button>${+l.op>0?`<button class="btn sm" data-act="mc-pm-op" data-clear="1">شيله</button>`:''}</div></div>
+      ${base&&!base.prod&&base.kind!=='تحديث يدوي'?`<div class="mc-blk"><h4>تحويل الوحدة</h4><p class="hint">لو المصدر بالكرتونة أو الباكت أو الكيلو والمنتج بياخد حبة.</p>
+        <div class="mc-row"><span>1 ${esc(base.srcU||base.u||'وحدة')} =</span><input type="number" step="any" min="0" id="mc-pm-cf" value="${+cv.f>0?esc(String(cv.f)):''}" placeholder="1" style="width:90px"><input type="text" id="mc-pm-cu" value="${esc(cv.u||'')}" placeholder="حبة" style="width:80px"><button class="btn" data-act="mc-pm-conv">حفظ</button></div></div>`:''}
+    `:`
+      <input type="search" id="mc-pm-q" placeholder="🔎 دوّر في الكتالوج وكارت المصنع وقوايم الأسعار…" value="${esc(P.q||'')}" style="width:100%;margin-bottom:10px">
+      <p class="hint" style="margin:0 0 8px">${tab==='swap'?'اختار الصنف اللي هيحل محل «'+esc(l.n)+'» في المنتج ده بس.':'اختار منين ييجي سعر «'+esc(l.n)+'» — هيتطبق على الـ'+used.length+' منتج.'}</p>
+      <div class="mc-cands">${cands.map(candRow).join('')||'<div class="hint">مفيش نتايج — جرّب كلمة تانية</div>'}</div>`}
+    </div>
+    <div class="foot"><button class="btn" data-close="1">قفل</button></div></div></div>`; }
 
 // 🪄 اقتراح الربط: بنقارن كلمات الاسم (عربي وإنجليزي) بأسامي الكتالوج وكارت المصنع
 const MC_SYN=[['tawooq','tawook','taouk','tawouk','طاووق','طاوق','شيش'],['musahb','musahab','mosahab','مسحب'],['garlic','ثوم','توم'],['wardi','وردي','وردى','pink'],['pickle','pickles','مخلل','مخللات'],['bread','خبز','عيش'],['pepsi','بيبسي','بيبسى'],['rice','ارز','رز'],['butter','زبده','زبدة'],['salt','ملح'],['orange','برتقال'],['peach','خوخ'],['sugar','سكر'],['ketchup','ketchub','كاتشب','كتشب'],['spicy','حار','حراق','سبايسي','hot'],['chicken','دجاج','فراخ'],['corn','ذره','ذرة'],['fries','potato','بطاطا','بطاطس','بطاط'],['humos','hummus','humus','hummos','hommos','حمص'],['tahinia','tahina','tahini','طحينه','طحينة'],['biwaz','بيواز'],['kabab','kebab','كباب'],['lamb','لحم'],['mutabal','moutabal','mutabl','متبل'],['tabbouleh','tabula','tabulah','تبوله','تبولة'],['fattoush','fatosh','فتوش'],['laban','labn','لبن'],['cheese','جبن','جبنه'],['mozzarella','mozzerella','mozerlla','موزاريلا','موتزريلا'],['qashqwan','kashkawan','قشقوان'],['cucumber','خيار'],['tomato','طماطم','بندوره'],['tortilla','تورتيلا'],['zatar','zaater','zaatar','زعتر'],['hareqa','harissa','حريقه','حريقة'],['sauce','صوص'],['tissue','مناديل','محارم','napkins'],['gloves','جوانتي','قفازات'],['cup','كوب'],['lid','غطاء'],['box','بوكس','علبه','علبة'],['bag','كيس','شنطه'],['sticker','ستيكر','لاصق'],['water','مياه','مياة'],['lemon','ليمون'],['oil','زيت'],['coleslaw','كلو','سلو'],['kaak','كعك','كعكه'],['breast','صدور','صدر'],['whole','full','كامل','كامله'],['sachet','بورشن','portion']];
@@ -7232,10 +7323,13 @@ function mcXlsx(){ const P=(MC.data.products||[]); const s1=[['المنتج','خ
   const wb=XLSX.utils.book_new(); const w1=XLSX.utils.aoa_to_sheet(s1), w2=XLSX.utils.aoa_to_sheet(s2); w1['!cols']=[{wch:34},...s1[0].slice(1).map(()=>({wch:12}))]; w2['!cols']=[{wch:30},{wch:8},{wch:40},{wch:8},{wch:8},{wch:10},{wch:18},{wch:12},{wch:10}];
   XLSX.utils.book_append_sheet(wb,w1,'ملخص التكلفة'); XLSX.utils.book_append_sheet(wb,w2,'تفاصيل الريسبي'); XLSX.writeFile(wb,`تسعير-المنتجات-${today()}.xlsx`); }
 
-function mcPatch(){ const d=MC.draft; if(!d) return; mcReadDraft(); const c=mcCost(d); const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
-  c.rows.forEach((r,i)=>set('mc-c-'+i, fmt(r.c))); set('mc-t-r',fmt(c.raw)); set('mc-t-p',fmt(c.pack)); set('mc-t-r2',fmt(c.raw)); set('mc-t-p2',fmt(c.pack)); set('mc-t-tot',fmt(c.total));
-  set('mc-t-pct', +d.sell>0?Math.round(c.total/d.sell*1000)/10+'%':'—'); MC_PCTS.forEach((x,j)=>set('mc-sg-'+j, fmt(c.total/x))); }
+function mcPatch(){ const d=MC.draft; if(!d) return; mcReadDraft(); d._dirty=true; const c=mcCost(d); const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
+  c.rows.forEach((r,i)=>{ set('mc-c-'+i, fmt(r.c)); set('mc-sh-'+i, (c.total>0?Math.round(r.c/c.total*100):0)+'%'); }); set('mc-t-r',fmt(c.raw)); set('mc-t-p',fmt(c.pack)); set('mc-t-r2',fmt(c.raw)); set('mc-t-p2',fmt(c.pack)); set('mc-t-tot',fmt(c.total));
+  const sell=+d.sell||0, pct=sell>0?c.total/sell:null; set('mc-t-pct', mcPctTxt(pct)); const pe=document.getElementById('mc-t-pct'); if(pe) pe.style.color=mcPctCol(pct); set('mc-t-gp', sell>0?fmt(sell-c.total):'—');
+  MC_PCTS.forEach((x,j)=>set('mc-sg-'+j, fmt(c.total/x))); }
 document.addEventListener('input', e=>{ const t=e.target; if(!t||!t.dataset) return;
+  if(t.id==='mc-pm-q' && MC.pm){ MC.pm.q=t.value; const pos=t.selectionStart; ui.modal=mcPmModal(); render(); const n=document.getElementById('mc-pm-q'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } return; }
+  if(t.id==='mc-name' && MC.draft){ MC.draft._dirty=true; return; }
   if(t.id==='mc-q'){ MC.q=t.value; const pos=t.selectionStart; render(); const n=document.getElementById('mc-q'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } return; }
   if(t.dataset.mcalias!==undefined && (e.inputType==='insertReplacementText'||e.inputType===undefined) && t.value && mcRefOfName(t.value.trim())){ t.blur(); return; }
   if((t.dataset.mcf && t.dataset.mcf!=='n') || t.id==='mc-sell' || t.id==='mc-yield') mcPatch(); });
@@ -16226,16 +16320,34 @@ async function _act(a,d){
     return;
   }
   if(a==='toggle-bulk'){ ui.bulk.on=!ui.bulk.on; return render(); }
+  if(a==='mc-pm-open'){ mcReadDraft(); MC.pm={i:+d.i, tab:d.tab||'price', q:''}; ui.modal=mcPmModal(); render(); if(MC.pm.tab!=='price'){ const q=document.getElementById('mc-pm-q'); if(q) q.focus(); } return; }
+  if(a==='mc-pm-tab'){ if(!MC.pm) return; MC.pm.tab=d.t; MC.pm.q=''; ui.modal=mcPmModal(); render(); const q=document.getElementById('mc-pm-q'); if(q) q.focus(); return; }
+  if(a==='mc-pm-use' || a==='mc-pm-price' || a==='mc-pm-conv'){ if(VIEWER) return toast(VIEWER_MSG,1); const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l) return; const k=mcKey(l.n); const n=mcUsedIn(l.n).length;
+    try{
+      if(a==='mc-pm-use'){ await mcSave(cur=>{ cur.alias=cur.alias||{}; cur.alias[k]=d.ref; }); const src=mcRefSource(d.ref); toast(`✓ «${l.n}» بقى سعره من «${(src&&(src.nm||src.prod&&src.prod.name))||''}» — في ${n} منتج`); }
+      if(a==='mc-pm-price'){ const pv=+(document.getElementById('mc-pm-p')||{}).value; const uv=((document.getElementById('mc-pm-u')||{}).value||'').trim(); if(!(pv>0)) return toast('اكتب السعر',1);
+        const before=mcPrice({...l,op:0});
+        await mcSave(cur=>{ cur.prices=cur.prices||{}; cur.alias=cur.alias||{}; const old=cur.prices[k]; const hist=[...((old&&old.hist)||[])];
+          if(old && +old.p>0) hist.push({p:+old.p, at:old.at||'', src:old.src||''}); else if(before && +before.p>0) hist.push({p:+before.p, at:before.at||'', src:before.kind||''});
+          cur.prices[k]={n:l.n, p:pv, u:uv||l.u||'', at:today(), src:'تحديث يدوي', nc:true, by:(typeof ME!=='undefined'&&ME&&ME.email)||'', hist:hist.slice(-10)}; cur.alias[k]='m:'+k; });
+        toast(`✓ السعر الجديد ${fmtP(pv)} اتسجل بتاريخ النهارده — اتطبق على ${n} منتج`); }
+      if(a==='mc-pm-conv'){ const f=+(document.getElementById('mc-pm-cf')||{}).value||0; const u=((document.getElementById('mc-pm-cu')||{}).value||'').trim()||'حبة';
+        await mcSave(cur=>{ cur.conv=cur.conv||{}; if(f>0&&f!==1) cur.conv[k]={f,u}; else delete cur.conv[k]; }); toast(f>0&&f!==1?`✓ السعر بقى للـ${u} (÷ ${fmtP(f)})`:'اتشال التحويل'); }
+    }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
+    ui.modal=mcPmModal(); return render(); }
+  if(a==='mc-pm-op'){ const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l) return; const v=d.clear?0:+(document.getElementById('mc-pm-op')||{}).value||0; l.op=v>0?v:0; MC.draft._dirty=true; toast(v>0?'✓ سعر خاص للمنتج ده — متنساش «حفظ»':'اتشال السعر الخاص'); ui.modal=mcPmModal(); return render(); }
+  if(a==='mc-pm-swap'){ const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l||!d.n) return; const old=l.n; l.n=d.n; l.op=0; const sp=mcPrice(l); if(sp&&sp.u) l.u=sp.u; MC.draft._dirty=true; MC.pm=null; ui.modal=null; toast(`✓ «${old}» اتبدل بـ «${d.n}» في المنتج ده — راجع الكمية ودوس «حفظ»`); return render(); }
+  if(a==='mc-set-sell'){ mcReadDraft(); MC.draft.sell=+d.v||0; MC.draft._dirty=true; return render(); }
   if(a==='mc-new'){ MC.draft={id:uid('mc'), _new:true, name:'', sell:0, lines:[{n:'',q:'',u:'',s:'r'},{n:'',q:'',u:'',s:'p'}]}; MC.view='edit'; render(); try{ window.scrollTo({top:0}); }catch(e){} return; }
   if(a==='mc-open'){ const p=(MC.data.products||[]).find(x=>x.id===d.id); if(!p) return; MC.draft=JSON.parse(JSON.stringify(p)); MC.view='edit'; render(); try{ window.scrollTo({top:0}); }catch(e){} return; }
   if(a==='mc-copy'){ if(MC.view==='edit') mcReadDraft(); const p=(MC.view==='edit'&&MC.draft&&MC.draft.id===d.id)?MC.draft:(MC.data.products||[]).find(x=>x.id===d.id); if(!p) return;
     const c=JSON.parse(JSON.stringify(p)); MC.draft={...c, id:uid('mc'), _new:true, name:(c.name||'')+' (نسخة)'}; MC.view='edit'; toast('نسخة جديدة — غيّر الاسم واللي مختلف ودوس حفظ'); render(); try{ window.scrollTo({top:0}); }catch(e){} return; }
-  if(a==='mc-back'){ MC.view='list'; MC.draft=null; return render(); }
+  if(a==='mc-back'){ if(MC.view==='edit'){ mcReadDraft(); if(MC.draft&&MC.draft._dirty&&!confirm('فيه تعديلات مش محفوظة على المنتج ده — تخرج من غير حفظ؟')) return; } MC.view='list'; MC.draft=null; return render(); }
   if(a==='mc-prices'){ MC.view='prices'; return render(); }
   if(a==='mc-refresh'){ await mcLoad(true); toast('✓ الأسعار اتحدّثت من آخر تحديث'); return render(); }
   if(a==='mc-import'){ if(!isOwner()) return toast('للمالك بس',1); await mcImportSeed(); return render(); }
   if(a==='mc-xlsx'){ if(typeof XLSX==='undefined') return toast('مكتبة الإكسل لسه ما اتحمّلتش — جرّب تاني',1); mcXlsx(); return; }
-  if(a==='mc-add-line'){ mcReadDraft(); MC.draft.lines.push({n:'',q:'',u:'',s:d.s||'r'}); render(); const L=document.querySelectorAll('[data-mcf="n"]'); const i=MC.draft.lines.length-1; const el=document.querySelector(`[data-mcf="n"][data-i="${i}"]`); if(el) el.focus(); return; }
+  if(a==='mc-add-line'){ mcReadDraft(); MC.draft.lines.push({n:'',q:'',u:'',s:d.s||'r'}); MC.draft._dirty=true; MC.pm={i:MC.draft.lines.length-1, tab:'swap', q:''}; ui.modal=mcPmModal(); render(); const q=document.getElementById('mc-pm-q'); if(q) q.focus(); return; }
   if(a==='mc-del-line'){ mcReadDraft(); MC.draft.lines.splice(+d.i,1); return render(); }
   if(a==='mc-save'){ if(VIEWER) return toast(VIEWER_MSG,1); mcReadDraft(); const dr=MC.draft; if(!dr.name) return toast('اكتب اسم المنتج',1);
     const lines=(dr.lines||[]).filter(l=>String(l.n||'').trim()).map(l=>{ const o={n:String(l.n).trim(), q:+l.q||0, u:l.u||'', s:l.s||'r'}; if(+l.mp>0) o.mp=+l.mp; if(+l.op>0) o.op=+l.op; return o; });
