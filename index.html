@@ -100,6 +100,8 @@ table.gridcols tbody tr:hover td.hl{background:#EEF4F6}
 .mc-ed .mc-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
 .mc-ed .mc-title{font-size:18px;font-weight:700;border:1px solid transparent;background:transparent;padding:6px 8px;border-radius:8px;min-width:260px;flex:1;max-width:520px}
 .mc-ed .mc-title:hover,.mc-ed .mc-title:focus{border-color:var(--line);background:#fff}
+.mc-kpis.mc-kpis3{grid-template-columns:220px 1fr} .mc-prices{overflow-x:auto} .mc-prices table{width:100%;border-collapse:collapse} .mc-prices th,.mc-prices td{padding:4px 8px;text-align:start;font-size:12.5px;white-space:nowrap} .mc-prices thead th{color:var(--muted);font-weight:500;font-size:11.5px} .mc-prices tbody th{font-weight:700} .mc-prices input{font-size:16px;font-weight:700;width:110px;padding:4px 8px} .mc-prices td.n,.mc-prices th.n{text-align:end} .mc-prices b{font-size:16px} .mc-vt{color:var(--muted)} .mc-vatchk{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;cursor:pointer}
+@media(max-width:760px){.mc-kpis.mc-kpis3{grid-template-columns:1fr}}
 .mc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:5}
 .mc-kpis>div{padding:12px 16px;border-inline-start:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .mc-kpis>div:first-child{border-inline-start:0}
@@ -1287,7 +1289,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '22-12 · 13:35'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '22-12 · 14:05'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -7157,11 +7159,10 @@ function viewMenuCost(){
           <div class="card"><div class="k">من غير سعر بيع</div><div class="v">${P.length-ws.length}</div></div>
           <div class="card"><div class="k">أسعار قديمة أو من غير تاريخ</div><div class="v" style="color:${stK.size?'#B45309':'inherit'}">${stK.size}</div><div class="hint" style="font-size:11px">أقدم من ${MC_STALE} يوم — افتح المنتج وحدّثها</div></div></div>`; })()}
       <input type="search" id="mc-q" placeholder="🔎 دوّر على منتج…" value="${esc(MC.q)}" style="width:100%;max-width:340px;margin-bottom:10px">
-      <div class="tblwrap"><table><thead><tr><th>المنتج</th><th class="n">خامات</th><th class="n">تعبئة</th><th class="n">التكلفة</th><th class="n">سعر البيع</th><th class="n">نسبة التكلفة</th><th></th></tr></thead><tbody>
-      ${list.map(({p,c})=>{ const pct=+p.sell>0?c.total/p.sell:null; const col=pct==null?'':pct>0.4?'#A32D2D':pct>0.33?'#B45309':'#15803D';
+      <div class="tblwrap"><table><thead><tr><th>المنتج</th><th class="n">خامات</th><th class="n">تعبئة</th><th class="n">التكلفة</th><th class="n">🏪 المحل<div class="hint" style="font-weight:400">قبل / بعد الضريبة</div></th><th class="n">نسبة</th><th class="n">🛵 طلبات<div class="hint" style="font-weight:400">قبل / بعد الضريبة</div></th><th class="n">نسبة</th><th></th></tr></thead><tbody>
+      ${list.map(({p,c})=>{ const V=mcVat(); const pp=(x)=>+x>0?`${fmt(x)}<div class="hint">${fmt(x*(1+V))}</div>`:'—'; const pc=x=>+x>0?`<b style="color:${mcPctCol(c.total/x)}">${mcPctTxt(c.total/x)}</b>`:'—';
         return `<tr><td><a href="#" data-act="mc-open" data-id="${esc(p.id)}" style="font-weight:600;color:inherit;text-decoration:none">${esc(p.name)}</a>${c.miss?` <span class="chip r" style="padding:1px 6px" title="خامات من غير سعر — التكلفة ناقصة">⚠ ${c.miss} من غير سعر</span>`:''}${(()=>{ const n=c.rows.filter(r=>mcStale(r.s)).length; return n?` <span class="chip a" style="padding:1px 6px" title="أسعار أقدم من ${MC_STALE} يوم أو من غير تاريخ">🕒 ${n} سعر قديم</span>`:''; })()}${+p.yield>0?` <span class="chip" style="padding:1px 6px">وصفة فرعية · ${fmtP(p.yield)} ${esc(p.yu||'')}</span>`:''}</td>
-          <td class="n">${fmt(c.raw)}</td><td class="n">${fmt(c.pack)}</td><td class="n"><b>${fmt(c.total)}</b></td><td class="n">${+p.sell>0?fmt(p.sell):'—'}</td>
-          <td class="n" style="color:${col};font-weight:700">${pct==null?'—':Math.round(pct*1000)/10+'%'}</td>
+          <td class="n">${fmt(c.raw)}</td><td class="n">${fmt(c.pack)}</td><td class="n"><b>${fmt(c.total)}</b></td><td class="n">${pp(p.sell)}</td><td class="n">${pc(p.sell)}</td><td class="n">${pp(p.tal)}</td><td class="n">${pc(p.tal)}</td>
           <td style="white-space:nowrap"><button class="btn sm" data-act="mc-open" data-id="${esc(p.id)}">فتح</button> <button class="btn sm" data-act="mc-copy" data-id="${esc(p.id)}">نسخة</button></td></tr>`; }).join('')}
       </tbody></table></div>`}
     </div></div>`; }
@@ -7175,6 +7176,7 @@ function mcAgeChip(s){ if(!s) return `<span class="chip r">من غير سعر</s
   return `<span class="chip ${a>MC_STALE?'a':'g'}" title="آخر تحديث ${esc(String(s.at).slice(0,10))}">${esc(s.kind)} · ${a===0?'النهارده':a===1?'امبارح':'من '+a+' يوم'}</span>`; }
 function mcStale(s){ if(!s||s.kind==='وصفة'||s.kind==='كارت المصنع'||s.kind==='سعر يدوي للسطر ده') return false; const a=mcAge(s.at); return a==null||a>MC_STALE; }
 function mcUsedIn(n){ const k=mcKey(n); return ((MC.data||{}).products||[]).filter(p=>(p.lines||[]).some(l=>mcKey(l.n)===k)); }
+const mcVat=()=>{ const D=MC.data||{}; return D.vatOff?0:(+D.vat>0?+D.vat:0.05); };
 const mcPctCol=p=>p==null?'var(--muted)':p>0.4?'#A32D2D':p>0.33?'#B45309':'#15803D';
 const mcPctTxt=p=>p==null?'—':(Math.round(p*1000)/10)+'%';
 
@@ -7199,17 +7201,23 @@ function mcEditView(){ const d=MC.draft; const c=mcCost(d); const sell=+d.sell||
       <input type="text" id="mc-name" class="mc-title" value="${esc(d.name||'')}" placeholder="اسم المنتج">
       ${d._dirty?`<span class="chip a">تعديلات مش محفوظة</span>`:''}
       <span style="margin-inline-start:auto;display:flex;gap:6px"><button class="btn p" data-act="mc-save">💾 حفظ</button><button class="btn" data-act="mc-copy" data-id="${esc(d.id)}" ${d._new?'disabled':''}>نسخة</button>${!d._new?`<button class="btn danger" data-act="mc-del">حذف</button>`:''}</span></div>
-    <div class="mc-kpis">
+    <div class="mc-kpis mc-kpis3">
       <div><label>إجمالي التكلفة</label><b id="mc-t-tot">${fmt(c.total)}</b><small>خامات <span id="mc-t-r2">${fmt(c.raw)}</span> · تعبئة <span id="mc-t-p2">${fmt(c.pack)}</span></small></div>
-      <div><label>سعر البيع</label><input type="number" step="any" min="0" id="mc-sell" value="${sell>0?esc(String(d.sell)):''}" placeholder="اكتب السعر"></div>
-      <div><label>الربح الإجمالي</label><b id="mc-t-gp">${gp==null?'—':fmt(gp)}</b><small>للقطعة</small></div>
-      <div><label>نسبة التكلفة</label><b id="mc-t-pct" style="color:${mcPctCol(pct)}">${mcPctTxt(pct)}</b><small>المستهدف 30–35%</small></div>
+      <div class="mc-prices">${(()=>{ const v=mcVat(); const row=(lbl,id,pre)=>{ const pp=+pre||0; const pc=pp>0?c.total/pp:null;
+          return `<tr><th>${lbl}</th><td><input type="number" step="any" min="0" id="${id}" data-pre="1" value="${pp>0?esc(String(n2(pp))):''}" placeholder="—"></td>
+            <td class="n mc-vt" id="${id}-vat">${pp>0&&v?fmt(pp*v):'—'}</td>
+            <td><input type="number" step="any" min="0" id="${id}-v" data-post="${id}" value="${pp>0?esc(String(n2(pp*(1+v)))):''}" placeholder="—"></td>
+            <td class="n"><b id="${id}-gp">${pp>0?fmt(pp-c.total):'—'}</b></td>
+            <td class="n"><b id="${id}-pct" style="color:${mcPctCol(pc)}">${mcPctTxt(pc)}</b></td></tr>`; };
+        return `<table><thead><tr><th></th><th>قبل الضريبة</th><th class="n">الضريبة</th><th>بعد الضريبة</th><th class="n">الربح</th><th class="n">نسبة التكلفة</th></tr></thead><tbody>
+          ${row('🏪 سعر المحل','mc-sell',d.sell)}${row('🛵 سعر طلبات','mc-tal',d.tal)}</tbody></table>
+          <label class="mc-vatchk"><input type="checkbox" data-act="mc-vat" ${v?'checked':''}> ضريبة القيمة المضافة 5% <span class="hint">— الربح ونسبة التكلفة محسوبين على السعر قبل الضريبة</span></label>`; })()}</div>
     </div>
     ${c.miss||stale?`<div class="mc-warn">${c.miss?`⚠ <b>${c.miss}</b> خامة من غير سعر — التكلفة ناقصة. `:''}${stale?`🕒 <b>${stale}</b> سعر قديم أو من غير تاريخ (متعلّم بالأصفر) — دوس على السعر وحدّثه لو اتغير.`:''}</div>`:''}
     <div class="tblwrap"><table class="mc-tbl"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th class="n">التكلفة</th><th>من التكلفة</th><th></th></tr></thead><tbody>
       ${sec('r','🥩 الخامات')}${sec('p','📦 التعبئة')}</tbody></table></div>
     <div class="mc-foot">
-      <div><label>سعر البيع المقترح (دوس عليه يتكتب)</label><div class="mc-sugs">${MC_PCTS.map((x,j)=>`<button class="mc-sug" data-act="mc-set-sell" data-v="${n2(c.total/x)}"><small>تكلفة ${Math.round(x*100)}%</small><b id="mc-sg-${j}">${fmt(c.total/x)}</b></button>`).join('')}</div></div>
+      <div><label>سعر المحل المقترح قبل الضريبة (دوس عليه يتكتب)</label><div class="mc-sugs">${MC_PCTS.map((x,j)=>`<button class="mc-sug" data-act="mc-set-sell" data-v="${n2(c.total/x)}" title="سعر المحل قبل الضريبة"><small>تكلفة ${Math.round(x*100)}%</small><b id="mc-sg-${j}">${fmt(c.total/x)}</b><small>${mcVat()?'بعد الضريبة '+fmt(c.total/x*(1+mcVat())):''}</small></button>`).join('')}</div></div>
       <div class="mc-yield"><label>وصفة فرعية؟ <span class="hint">(لو المنتج ده بيدخل في منتجات تانية زي الرز)</span></label><div style="display:flex;gap:6px;align-items:center"><span>بتطلّع</span><input type="number" step="any" min="0" id="mc-yield" value="${+d.yield>0?esc(String(d.yield)):''}" placeholder="—" style="width:80px"><input type="text" id="mc-yu" value="${esc(d.yu||'')}" placeholder="كيلو" style="width:80px">${+d.yield>0?`<span class="hint">= ${fmtP(n2x(c.total/d.yield))} للـ${esc(d.yu||'وحدة')}</span>`:''}</div></div>
     </div></div>`; }
 
@@ -7312,7 +7320,7 @@ function mcPricesView(){ const D=MC.data; const used=new Map();
     </div></div>`; }
 
 function mcReadDraft(){ const d=MC.draft; if(!d) return; const g=id=>document.getElementById(id);
-  if(g('mc-name')) d.name=g('mc-name').value.trim(); if(g('mc-sell')) d.sell=+g('mc-sell').value||0; if(g('mc-yield')) d.yield=+g('mc-yield').value||0; if(g('mc-yu')) d.yu=g('mc-yu').value.trim();
+  if(g('mc-name')) d.name=g('mc-name').value.trim(); if(g('mc-sell')) d.sell=+g('mc-sell').value||0; if(g('mc-tal')) d.tal=+g('mc-tal').value||0; if(g('mc-yield')) d.yield=+g('mc-yield').value||0; if(g('mc-yu')) d.yu=g('mc-yu').value.trim();
   document.querySelectorAll('[data-mcf]').forEach(el=>{ const l=d.lines[+el.dataset.i]; if(!l) return; const f=el.dataset.mcf;
     if(f==='n'){ const v=el.value.trim(); if(v!==l.n){ l.n=v; const s=mcPrice({n:v}); if(s&&s.u) l.u=s.u; } } else l[f]=el.value===''?(f==='op'?0:''):+el.value; }); }
 async function mcImportSeed(){
@@ -7332,15 +7340,15 @@ function mcReadPriceFile(file){ return new Promise((res,rej)=>{ const fr=new Fil
         if(hr<0) continue;
         for(const r of A.slice(hr+1)){ const n=String(r[nc]||'').trim(), p=+r[pc]; if(!n||!(p>0)) continue; const k=mcKey(n); if(seen.has(k)) continue; seen.add(k); out.push({n, p, u:uc>=0?String(r[uc]||'').trim():''}); } }
       res(out); }catch(e){ rej(e); } }; fr.onerror=rej; fr.readAsArrayBuffer(file); }); }
-function mcXlsx(){ const P=(MC.data.products||[]); const s1=[['المنتج','خامات','تعبئة','التكلفة','سعر البيع','نسبة التكلفة',...MC_PCTS.map(x=>'سعر عند '+Math.round(x*100)+'%')]]; const s2=[['المنتج','القسم','الصنف','الكمية','الوحدة','سعر الوحدة','المصدر','تاريخ السعر','التكلفة']];
-  P.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')).forEach(p=>{ const c=mcCost(p); s1.push([p.name, n2(c.raw), n2(c.pack), n2(c.total), +p.sell||'', +p.sell>0?Math.round(c.total/p.sell*1000)/10+'%':'', ...MC_PCTS.map(x=>n2(c.total/x))]);
+function mcXlsx(){ const P=(MC.data.products||[]); const V=mcVat(); const s1=[['المنتج','خامات','تعبئة','التكلفة','سعر المحل قبل الضريبة','سعر المحل بعد الضريبة','نسبة التكلفة (المحل)','سعر طلبات قبل الضريبة','سعر طلبات بعد الضريبة','نسبة التكلفة (طلبات)',...MC_PCTS.map(x=>'سعر محل عند '+Math.round(x*100)+'% (قبل الضريبة)')]]; const s2=[['المنتج','القسم','الصنف','الكمية','الوحدة','سعر الوحدة','المصدر','تاريخ السعر','التكلفة']];
+  P.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')).forEach(p=>{ const c=mcCost(p); s1.push([p.name, n2(c.raw), n2(c.pack), n2(c.total), +p.sell>0?n2(p.sell):'', +p.sell>0?n2(p.sell*(1+V)):'', +p.sell>0?Math.round(c.total/p.sell*1000)/10+'%':'', +p.tal>0?n2(p.tal):'', +p.tal>0?n2(p.tal*(1+V)):'', +p.tal>0?Math.round(c.total/p.tal*1000)/10+'%':'', ...MC_PCTS.map(x=>n2(c.total/x))]);
     c.rows.forEach(r=>s2.push([p.name, r.l.s==='p'?'تعبئة':'خامات', r.l.n, +r.l.q||0, (r.s&&r.s.u)||r.l.u||'', r.s?n2x(r.s.p):'', r.s?r.s.kind:'من غير سعر', r.s&&r.s.at||'', n2x(r.c)])); });
   const wb=XLSX.utils.book_new(); const w1=XLSX.utils.aoa_to_sheet(s1), w2=XLSX.utils.aoa_to_sheet(s2); w1['!cols']=[{wch:34},...s1[0].slice(1).map(()=>({wch:12}))]; w2['!cols']=[{wch:30},{wch:8},{wch:40},{wch:8},{wch:8},{wch:10},{wch:18},{wch:12},{wch:10}];
   XLSX.utils.book_append_sheet(wb,w1,'ملخص التكلفة'); XLSX.utils.book_append_sheet(wb,w2,'تفاصيل الريسبي'); XLSX.writeFile(wb,`تسعير-المنتجات-${today()}.xlsx`); }
 
 function mcPatch(){ const d=MC.draft; if(!d) return; mcReadDraft(); d._dirty=true; const c=mcCost(d); const set=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
   c.rows.forEach((r,i)=>{ set('mc-c-'+i, fmt(r.c)); set('mc-sh-'+i, (c.total>0?Math.round(r.c/c.total*100):0)+'%'); }); set('mc-t-r',fmt(c.raw)); set('mc-t-p',fmt(c.pack)); set('mc-t-r2',fmt(c.raw)); set('mc-t-p2',fmt(c.pack)); set('mc-t-tot',fmt(c.total));
-  const sell=+d.sell||0, pct=sell>0?c.total/sell:null; set('mc-t-pct', mcPctTxt(pct)); const pe=document.getElementById('mc-t-pct'); if(pe) pe.style.color=mcPctCol(pct); set('mc-t-gp', sell>0?fmt(sell-c.total):'—');
+  const v=mcVat(); [['mc-sell',+d.sell||0],['mc-tal',+d.tal||0]].forEach(([id,pp])=>{ const pc=pp>0?c.total/pp:null; set(id+'-vat', pp>0&&v?fmt(pp*v):'—'); set(id+'-gp', pp>0?fmt(pp-c.total):'—'); set(id+'-pct', mcPctTxt(pc)); const e=document.getElementById(id+'-pct'); if(e) e.style.color=mcPctCol(pc); });
   MC_PCTS.forEach((x,j)=>set('mc-sg-'+j, fmt(c.total/x))); }
 document.addEventListener('input', e=>{ const t=e.target; if(!t||!t.dataset) return;
   if(t.id==='mc-pm-addq' && MC.pm){ MC.pm.aq=t.value; return; }
@@ -7348,7 +7356,9 @@ document.addEventListener('input', e=>{ const t=e.target; if(!t||!t.dataset) ret
   if(t.id==='mc-name' && MC.draft){ MC.draft._dirty=true; return; }
   if(t.id==='mc-q'){ MC.q=t.value; const pos=t.selectionStart; render(); const n=document.getElementById('mc-q'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } return; }
   if(t.dataset.mcalias!==undefined && (e.inputType==='insertReplacementText'||e.inputType===undefined) && t.value && mcRefOfName(t.value.trim())){ t.blur(); return; }
-  if((t.dataset.mcf && t.dataset.mcf!=='n') || t.id==='mc-sell' || t.id==='mc-yield') mcPatch(); });
+  if(t.dataset.post){ const pre=document.getElementById(t.dataset.post); if(pre){ const v=mcVat(); pre.value=t.value===''?'':String(n2x((+t.value||0)/(1+v))); } mcPatch(t.id); return; }
+  if(t.dataset.pre){ const post=document.getElementById(t.id+'-v'); if(post){ const v=mcVat(); post.value=t.value===''?'':String(n2((+t.value||0)*(1+v))); } mcPatch(t.id); return; }
+  if((t.dataset.mcf && t.dataset.mcf!=='n') || t.id==='mc-yield') mcPatch(); });
 document.addEventListener('keydown', e=>{ const t=e.target; if(e.key!=='Enter'||!t||!MC.pm||!MC.pm.add) return;
   if(t.id==='mc-pm-q'||t.id==='mc-pm-addq'){ e.preventDefault(); if(t.id==='mc-pm-addq') MC.pm.aq=t.value; const b=document.querySelector('[data-act="mc-pm-add"]'); if(b) act('mc-pm-add',{n:b.dataset.n}); } });
 document.addEventListener('change', async e=>{ const t=e.target; if(!t) return;
@@ -16355,6 +16365,7 @@ async function _act(a,d){
     ui.modal=mcPmModal(); return render(); }
   if(a==='mc-pm-op'){ const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l) return; const v=d.clear?0:+(document.getElementById('mc-pm-op')||{}).value||0; l.op=v>0?v:0; MC.draft._dirty=true; toast(v>0?'✓ سعر خاص للمنتج ده — متنساش «حفظ»':'اتشال السعر الخاص'); ui.modal=mcPmModal(); return render(); }
   if(a==='mc-pm-swap'){ const P=MC.pm; const l=P&&MC.draft.lines[P.i]; if(!l||!d.n) return; const old=l.n; l.n=d.n; l.op=0; const sp=mcPrice(l); if(sp&&sp.u) l.u=sp.u; MC.draft._dirty=true; MC.pm=null; ui.modal=null; toast(`✓ «${old}» اتبدل بـ «${d.n}» في المنتج ده — راجع الكمية ودوس «حفظ»`); return render(); }
+  if(a==='mc-vat'){ if(VIEWER) return toast(VIEWER_MSG,1); if(MC.view==='edit') mcReadDraft(); const off=!mcVat(); try{ await mcSave(cur=>{ cur.vatOff=!off; }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); } toast(off?'✓ الضريبة 5% اتفعّلت':'الضريبة اتشالت'); return render(); }
   if(a==='mc-set-sell'){ mcReadDraft(); MC.draft.sell=+d.v||0; MC.draft._dirty=true; return render(); }
   if(a==='mc-new'){ MC.draft={id:uid('mc'), _new:true, name:'', sell:0, lines:[{n:'',q:'',u:'',s:'r'},{n:'',q:'',u:'',s:'p'}]}; MC.view='edit'; render(); try{ window.scrollTo({top:0}); }catch(e){} return; }
   if(a==='mc-open'){ const p=(MC.data.products||[]).find(x=>x.id===d.id); if(!p) return; MC.draft=JSON.parse(JSON.stringify(p)); MC.view='edit'; render(); try{ window.scrollTo({top:0}); }catch(e){} return; }
@@ -16373,7 +16384,7 @@ async function _act(a,d){
     const lines=(dr.lines||[]).filter(l=>String(l.n||'').trim()).map(l=>{ const o={n:String(l.n).trim(), q:+l.q||0, u:l.u||'', s:l.s||'r'}; if(+l.mp>0) o.mp=+l.mp; if(+l.op>0) o.op=+l.op; return o; });
     if(!lines.length) return toast('ضيف خامة واحدة على الأقل',1); if(lines.some(l=>!(l.q>0))) return toast('فيه سطر من غير كمية',1);
     if((MC.data.products||[]).some(p=>p.id!==dr.id && mcKey(p.name)===mcKey(dr.name))) return toast('فيه منتج تاني بنفس الاسم',1);
-    const rec={id:dr.id, name:dr.name, sell:+dr.sell||0, lines, at:today()}; if(+dr.yield>0){ rec.yield=+dr.yield; rec.yu=dr.yu||''; }
+    const rec={id:dr.id, name:dr.name, sell:n2x(+dr.sell||0), tal:n2x(+dr.tal||0), lines, at:today()}; if(+dr.yield>0){ rec.yield=+dr.yield; rec.yu=dr.yu||''; }
     try{ await mcSave(cur=>{ cur.products=cur.products||[]; const i=cur.products.findIndex(p=>p.id===rec.id); if(i>=0) cur.products[i]=rec; else cur.products.push(rec); }); }catch(e){ return toast('ما اتحفظش: '+e.message,1); }
     MC.draft=JSON.parse(JSON.stringify(rec)); toast('✓ اتحفظ التسعير'); return render(); }
   if(a==='mc-del'){ const dr=MC.draft; if(!dr||!confirm(`حذف تسعير «${dr.name}»؟`)) return; try{ await mcSave(cur=>{ cur.products=(cur.products||[]).filter(p=>p.id!==dr.id); }); }catch(e){ return toast('ما اتحذفش: '+e.message,1); } MC.view='list'; MC.draft=null; toast('اتحذف'); return render(); }
