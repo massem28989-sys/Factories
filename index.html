@@ -1289,7 +1289,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '23-12 · 14:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '23-12 · 15:20'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -6772,7 +6772,7 @@ async function edreqLoad(force){ if(!DB.on) return EDREQ; if(!force && Date.now(
   try{ const r=await sb('stock_settings?'+fEq()+'&k=eq.edreq&select=v'); EDREQ=((r&&r[0]&&r[0].v)||{}).list||[]; EDREQ_AT=Date.now(); }catch(e){}
   if(isOwner()){ const pend=EDREQ.filter(x=>x.status==='pending'); const ids=new Set(pend.map(x=>x.id));
     if(EDREQ_SEEN && pend.some(x=>!EDREQ_SEEN.has(x.id))){ const nw=pend.filter(x=>!EDREQ_SEEN.has(x.id));
-      toast(`✏️ مدير المصنع طالب تعديل: ${nw.map(x=>x.itemName).slice(0,3).join('، ')}`);
+      toast(`🙋 طلب من مدير المصنع: ${nw.map(x=>x.itemName).slice(0,3).join('، ')}`);
       try{ if(window.Notification && Notification.permission==='granted') new Notification('طلب تعديل من مدير المصنع',{body:nw.map(x=>x.itemName+' — '+edreqWhat(x)).join('\n'), tag:'edreq'}); }catch(e){} }
     EDREQ_SEEN=ids; }
   return EDREQ; }
@@ -6781,7 +6781,7 @@ async function edreqMutate(fn){ const r=await sb('stock_settings?'+fEq()+'&k=eq.
   await sb('stock_settings',{...UPSERT,body:[{factory:FACTORY,k:'edreq',v:{list:keep}}]}); EDREQ=keep; EDREQ_AT=Date.now(); return out; }
 const edreqPending = () => EDREQ.filter(x=>x.status==='pending');
 const edreqOf = moveId => EDREQ.find(x=>x.moveId===moveId && x.status==='pending');
-function edreqWhat(x){ if(x.nw.del) return 'امسح الحركة'; const p=[]; if(x.nw.qty!=null && +x.nw.qty!==+x.old.qty) p.push(`الكمية ${fmt(x.old.qty)} ← ${fmt(x.nw.qty)} ${x.unit||''}`);
+function edreqWhat(x){ if(x.kind==='prclose') return `قفل ${(x.items||[]).length} صنف: ${(x.items||[]).slice(0,4).map(i=>i.n+(i.got>0?` (وصل ${fmt(i.got)} من ${fmt(i.q)})`:'')).join('، ')}${(x.items||[]).length>4?' …':''}`; if(x.nw.del) return 'امسح الحركة'; const p=[]; if(x.nw.qty!=null && +x.nw.qty!==+x.old.qty) p.push(`الكمية ${fmt(x.old.qty)} ← ${fmt(x.nw.qty)} ${x.unit||''}`);
   if(x.nw.price!=null && +x.nw.price!==+x.old.price) p.push(`السعر ${fmt(x.old.price)} ← ${fmt(x.nw.price)}`); return p.join(' · ')||'—'; }
 function edreqModal(id){ const m=S.moves.find(x=>x.id===id); if(!m) return ''; const it=item(m.itemId)||{name:'—',unit:''}; const isIn=m.dir==='in'; const P=edreqOf(id);
   return `<div class="modal" data-close="1"><div class="box" style="max-width:460px"><h3>✏️ اطلب تعديل — ${esc(it.name)}</h3><div class="pad">
@@ -6805,32 +6805,38 @@ async function edreqSend(id){ const m=S.moves.find(x=>x.id===id); if(!m) return;
   catch(e){ return toast('ماتبعتش — اتأكد من النت وجرّب تاني',1); }
   ui.modal=null; toast('📨 الطلب اتبعت لصاحب المصنع — أول ما يوافق بيتعدل'); render(); }
 function edreqListModal(){ const P=edreqPending(), D=EDREQ.filter(x=>x.status!=='pending').slice(0,15);
-  const row=x=>{ const m=S.moves.find(y=>y.id===x.moveId); return `<div style="border:1px solid ${x.nw.del?'#E5A3A3':'var(--line)'};border-radius:10px;padding:10px 12px;margin-bottom:8px">
+  const row=x=>{ if(x.kind==='prclose') return `<div style="border:1px solid #E8C9A0;border-radius:10px;padding:10px 12px;margin-bottom:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(x.itemName)}</b><span class="hint">ميعاده ${esc(x.date||'—')}</span></div>
+    <div style="margin-top:4px;line-height:1.7">${(x.items||[]).map(i=>`<span class="chip" style="margin:2px">${esc(i.n)} · ${fmt(i.q)} ${esc(i.u)}${i.got>0?` <b>(وصل ${fmt(i.got)})</b>`:''}</span>`).join('')}</div>
+    <div class="hint" style="margin-top:2px">💬 ${esc(x.note||'—')} — ${esc(String(x.by||'').split('@')[0])} · ${new Date(x.at).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm p" data-act="er-ok" data-id="${esc(x.id)}">✓ موافق — اقفله</button><button class="btn sm" data-act="er-no" data-id="${esc(x.id)}">✕ رفض</button></div></div>`;
+    const m=S.moves.find(y=>y.id===x.moveId); return `<div style="border:1px solid ${x.nw.del?'#E5A3A3':'var(--line)'};border-radius:10px;padding:10px 12px;margin-bottom:8px">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(x.itemName)}</b><span class="hint">${x.dir==='in'?'وارد':'منصرف'} ${esc(x.date)}${x.party?' · '+esc(x.party):''}</span></div>
     <div style="margin-top:4px;font-size:15px;color:${x.nw.del?'var(--red)':'inherit'}"><b>${esc(edreqWhat(x))}</b>${x.dir==='in'&&!x.nw.del?` <span class="hint">(الإجمالي ${money(x.old.qty*x.old.price)} ← ${money((x.nw.qty??x.old.qty)*(x.nw.price??x.old.price))})</span>`:''}</div>
     <div class="hint" style="margin-top:2px">💬 ${esc(x.note||'—')} — ${esc(String(x.by||'').split('@')[0])} · ${new Date(x.at).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}</div>
     ${!m?`<div class="chip r" style="margin-top:6px">الحركة مش موجودة في الشهر ده (اتمسحت أو الشهر اتقفل)</div>`:(+m.qty!==+x.old.qty||(+m.price||0)!==+x.old.price)?`<div class="chip a" style="margin-top:6px">الحركة اتغيرت من ساعة الطلب — دلوقتي ${fmt(m.qty)} × ${fmt(+m.price||0)}</div>`:''}
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm p" data-act="er-ok" data-id="${esc(x.id)}" ${m?'':'disabled'}>✓ موافق — عدّل</button><button class="btn sm" data-act="er-no" data-id="${esc(x.id)}">✕ رفض</button>
       ${m?`<button class="btn sm" data-act="er-show" data-id="${esc(x.moveId)}" data-dir="${x.dir}">👁 شوف الحركة</button>`:''}</div></div>`; };
-  return `<div class="modal" data-close="1"><div class="box" style="max-width:620px"><h3>✏️ طلبات تعديل من مدير المصنع</h3><div class="pad" style="max-height:72vh;overflow:auto">
+  return `<div class="modal" data-close="1"><div class="box" style="max-width:620px"><h3>✏️ طلبات من مدير المصنع</h3><div class="pad" style="max-height:72vh;overflow:auto">
     ${P.length?P.map(row).join(''):'<div class="empty">مفيش طلبات مستنية ✓</div>'}
     ${D.length?`<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">آخر القرارات (${D.length})</summary>${D.map(x=>`<div class="hint" style="padding:4px 0;border-bottom:1px dotted var(--line)">${x.status==='ok'?'✅':'❌'} ${esc(x.itemName)} — ${esc(edreqWhat(x))}${x.decNote?' · '+esc(x.decNote):''}</div>`).join('')}</details>`:''}
     ${window.Notification && Notification.permission==='default'?`<button class="btn sm" data-act="er-notif" style="margin-top:10px">🔔 نبّهني على الجهاز ده لما يجي طلب جديد</button>`:''}
   </div><div class="foot"><button class="btn" data-close="1">قفل</button></div></div></div>`; }
 async function edreqDecide(id, ok){ if(!isOwner()) return; await edreqLoad(true); const x=EDREQ.find(y=>y.id===id); if(!x||x.status!=='pending'){ ui.modal=edreqListModal(); render(); return toast('الطلب ده اتقرر خلاص',1); }
   let decNote='';
-  if(ok){ const m=S.moves.find(y=>y.id===x.moveId); if(!m) return toast('الحركة مش موجودة',1);
+  if(ok && x.kind==='prclose'){ await fetchPurchaseRequests(); const ids=new Set(x.prIds||[]); const rs=PURCHASE_REQUESTS.filter(r=>ids.has(r.id)&&r.status==='approved');
+    if(rs.length){ prCloseRows(rs,'طلب مدير المصنع: '+(x.note||'')); if(!await savePurchaseRequests()) return toast('ما اتقفلش — جرّب تاني',1); } else decNote='كان اتقفل أو اتستلم خلاص'; }
+  else if(ok){ const m=S.moves.find(y=>y.id===x.moveId); if(!m) return toast('الحركة مش موجودة',1);
     try{ if(x.nw.del){ await mvDelete(m.id); decNote='اتمسحت'; }
       else { if(x.nw.price!=null && +x.nw.price!==(+m.price||0)){ m.price=r4(x.nw.price); await saveTx(); }
         if(x.nw.qty!=null && +x.nw.qty!==+m.qty) await mvSetQty(m, x.nw.qty); } }
     catch(e){ return toast('التعديل ماتمش: '+e.message,1); } }
   else { const r=prompt('سبب الرفض (اختياري — هيظهر لمدير المصنع):',''); if(r===null) return; decNote=r.trim(); }
   try{ await edreqMutate(L=>{ const y=L.find(z=>z.id===id); if(y){ y.status=ok?'ok':'no'; y.decAt=new Date().toISOString(); y.decBy=(typeof chgWho==='function'?chgWho():ROLE); if(decNote) y.decNote=decNote; } }); }catch(e){}
-  toast(ok?`✓ ${x.itemName} اتعدّل`:'اترفض الطلب'); ui.modal=edreqPending().length?edreqListModal():null; render(); }
+  toast(ok?(x.kind==='prclose'?(decNote||'✓ الطلب اتقفل'):`✓ ${x.itemName} اتعدّل`):'اترفض الطلب'); ui.modal=(ui.modal&&edreqPending().length)?edreqListModal():null; render(); }
 function edreqBanner(){ if(!DB.on) return ''; if(isOwner()){ const n=edreqPending().length; if(!n) return '';
-    return `<div style="display:flex;gap:10px;align-items:center;background:#FFF4E5;border:1px solid #E8C9A0;border-radius:12px;padding:10px 14px;margin-bottom:10px"><span style="font-size:20px">✏️</span><b style="flex:1">${n} طلب تعديل من مدير المصنع مستني موافقتك</b><button class="btn sm p" data-act="er-list">راجع</button></div>`; }
+    return `<div style="display:flex;gap:10px;align-items:center;background:#FFF4E5;border:1px solid #E8C9A0;border-radius:12px;padding:10px 14px;margin-bottom:10px"><span style="font-size:20px">✏️</span><b style="flex:1">${n} طلب من مدير المصنع مستني موافقتك</b><button class="btn sm p" data-act="er-list">راجع</button></div>`; }
   if(ROLE==='manager'){ const mine=EDREQ.filter(x=>x.status!=='pending' && x.decAt && Date.now()-new Date(x.decAt).getTime()<36*3600e3 && !(ui.erSeen||{})[x.id]); const pend=edreqPending().length; if(!mine.length && !pend) return '';
-    return `<div style="background:#F5F8FF;border:1px solid #BFD0F0;border-radius:12px;padding:8px 14px;margin-bottom:10px;line-height:1.9">${pend?`⏳ ${pend} طلب تعديل مستني موافقة صاحب المصنع<br>`:''}${mine.map(x=>`${x.status==='ok'?'✅ اتوافق واتعدل':'❌ اترفض'}: <b>${esc(x.itemName)}</b> — ${esc(edreqWhat(x))}${x.decNote&&x.status==='no'?' · '+esc(x.decNote):''}`).join('<br>')}${mine.length?` <button class="btn sm" data-act="er-seen">تمام</button>`:''}</div>`; }
+    return `<div style="background:#F5F8FF;border:1px solid #BFD0F0;border-radius:12px;padding:8px 14px;margin-bottom:10px;line-height:1.9">${pend?`⏳ ${pend} طلب مستني موافقة صاحب المصنع<br>`:''}${mine.map(x=>`${x.status==='ok'?(x.kind==='prclose'?'✅ اتوافق واتقفل':'✅ اتوافق واتعدل'):'❌ اترفض'}: <b>${esc(x.itemName)}</b> — ${esc(edreqWhat(x))}${x.decNote&&x.status==='no'?' · '+esc(x.decNote):''}`).join('<br>')}${mine.length?` <button class="btn sm" data-act="er-seen">تمام</button>`:''}</div>`; }
   return ''; }
 async function mvSetQty(m, v){
     const oldQ=+m.qty||0; m.qty = r4(v);
@@ -10046,11 +10052,21 @@ async function prCloseRest(key){
     (part.length?`• ${part.length} صنف وصل منه جزء — هيتقفل على اللي وصل:\n${part.map(r=>`   ${r.itemName}: وصل ${fmt(r.receivedQty)} من ${fmt(r.qty)} ${r.unit||''}`).join('\n')}\n`:'')+
     (none.length?`• ${none.length} صنف ما وصلش خالص — هيتلغي:\n${none.map(r=>`   ${r.itemName}`).join('\n')}\n`:'')+
     `\nالوارد اللي اتسجل مش هيتلمس. تكمل؟`)) return;
-  const at=new Date().toISOString();
-  part.forEach(r=>{ r.status='fulfilled'; r.fulfilledAt=at; r.closedShort=true; r.shortQty=n2((+r.qty||0)-(+r.receivedQty||0)); });
-  none.forEach(r=>{ r.status='cancelled'; r.cancelledAt=at; r.cancelReason='اتقفل من غير استلام'; });
-  const ok=await savePurchaseRequests(); toast(ok?'الطلب اتقفل':'حصل خطأ، حاول تاني',ok?0:1); render();
+  prCloseRows(rs,'اتقفل من غير استلام');
+  const ok=await savePurchaseRequests(); toast(ok?'الطلب اتقفل':'حصل خطأ، حاول تاني',ok?0:1);
+  const q=prCloseReqOf(key); if(ok&&q) try{ await edreqMutate(L=>{ const y=L.find(z=>z.id===q.id); if(y){ y.status='ok'; y.decAt=new Date().toISOString(); y.decBy=chgWho(); } }); }catch(e){}
+  render();
 }
+function prCloseRows(rs,why){ const at=new Date().toISOString(); rs.forEach(r=>{ if(+r.receivedQty>0){ r.status='fulfilled'; r.fulfilledAt=at; r.closedShort=true; r.shortQty=n2((+r.qty||0)-(+r.receivedQty||0)); } else { r.status='cancelled'; r.cancelledAt=at; r.cancelReason=why; } }); }
+// 🙋 مدير المصنع يطلب قفل طلب شراء مش جاي، وصاحب المصنع يوافق (نفس قايمة «طلبات تعديل من مدير المصنع»)
+const prCloseReqOf=key=>EDREQ.find(x=>x.kind==='prclose'&&x.status==='pending'&&x.key===key);
+async function prCloseAsk(key){ const rs=PURCHASE_REQUESTS.filter(r=>prGroupKey(r)===key && r.status==='approved'); if(!rs.length) return; await edreqLoad(true);
+  if(prCloseReqOf(key)) { toast('الطلب ده متبعت لصاحب المصنع بالفعل — مستني موافقته'); return render(); }
+  const why=prompt(`طلب قفل طلب «${rs[0].supplier||'من غير مورد'}» (${rs.length} صنف):\n${rs.slice(0,8).map(r=>'• '+r.itemName+(+r.receivedQty>0?` (وصل ${fmt(r.receivedQty)} من ${fmt(r.qty)})`:'')).join('\n')}\n\nليه عايز تقفله؟`,'المورد مش هيجيبه'); if(why===null) return; if(!why.trim()) return toast('اكتب السبب عشان صاحب المصنع يفهم',1);
+  const x={id:uid('er'), kind:'prclose', key, prIds:rs.map(r=>r.id), itemId:'', itemName:'قفل طلب شراء — '+(rs[0].supplier||'من غير مورد'), supplier:rs[0].supplier||'', unit:'', dir:'in', date:prDue(rs[0]), party:rs[0].supplier||'', items:rs.map(r=>({n:r.itemName,q:+r.qty||0,got:+r.receivedQty||0,u:r.unit||''})), old:{}, nw:{}, note:why.trim(), by:chgWho(), at:new Date().toISOString(), status:'pending'};
+  try{ await edreqMutate(L=>{ if(!L.some(y=>y.kind==='prclose'&&y.status==='pending'&&y.key===key)) L.unshift(x); }); }catch(e){ return toast('ماتبعتش — اتأكد من النت وجرّب تاني',1); }
+  toast('🙋 اتبعت لصاحب المصنع — أول ما يوافق الطلب بيتقفل'); render(); }
+function prCloseReqChip(key){ const x=prCloseReqOf(key); if(!x) return ''; return `<div style="flex:1 1 100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FFF4E5;border:1px solid #E8C9A0;border-radius:8px;padding:6px 10px;font-size:13px"><span style="flex:1">${isOwner()?'🙋 مدير المصنع طالب قفل الطلب ده':'⏳ مستني موافقة صاحب المصنع على القفل'}: <b>${esc(x.note)}</b></span>${isOwner()?`<button class="btn sm p" data-act="er-ok" data-id="${esc(x.id)}">✓ موافق — اقفله</button><button class="btn sm" data-act="er-no" data-id="${esc(x.id)}">✕ رفض</button>`:''}</div>`; }
 
 
 /* ================= وحدات الكرتونة (العبوة) لكل الأصناف مرة واحدة =================
@@ -10215,8 +10231,9 @@ function prAwaitingPanel(){
             <div style="position:absolute;inset-inline-end:0;top:110%;z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:200px">
               <button class="btn sm" data-act="pr-edit" data-k="${g.key}">✏️ تعديل الطلب</button>
               <div style="display:flex;gap:4px;flex-wrap:wrap">${prWaButton(g.key,g.supplier)}</div>
-              ${own?`<button class="btn sm danger" data-act="pr-close" data-k="${g.key}">✖ إقفال الطلب (مش جاي)</button>`:''}</div></details>
+              ${own?`<button class="btn sm danger" data-act="pr-close" data-k="${g.key}">✖ إقفال الطلب (مش جاي)</button>`:(!VIEWER&&!prCloseReqOf(g.key)?`<button class="btn sm danger" data-act="pr-close-ask" data-k="${g.key}">🙋 اطلب قفله (مش جاي)</button>`:'')}</div></details>
           <button class="btn p" data-act="pr-receive" data-k="${g.key}">📦 استلام</button></div>
+        ${prCloseReqChip(g.key)}
       </div>`; }).join('')}</div></div>`;
 }
 // صنف بيتطلب بالعدد (حبة/قطعة) والمخزن بالوزن (كيلو): بيتسجل العدد للمتابعة، والوارد بالوزن الفعلي وسعر الكيلو
@@ -15185,6 +15202,7 @@ async function _act(a,d){
   if(a==='pk-close'){ ui.packEdit=null; ui.modal=null; return render(); }
   if(a==='pk-save'){ return packEditSave(); }
   if(a==='pr-close'){ return prCloseRest(d.k); }
+  if(a==='pr-close-ask'){ if(VIEWER) return toast(VIEWER_MSG,1); return prCloseAsk(d.k); }
   if(a==='pr-merge'){ return prMerge(d.s); }
   if(a==='pre-mixed'){ prEditCollect(); const E=ui.prEdit;
     if(d.v==='1'){ E.mixed=true; E.lines.forEach(l=>{ if(!l.supplier) l.supplier=E.supplier||''; }); }
