@@ -1289,7 +1289,7 @@ const priceF = v => { const x=Math.round((+v||0)*10000)/10000; return x.toLocale
 // تاريخ اليوم بالتوقيت المحلي (دبي) — مش UTC، عشان بعد نص الليل ما يرجعش لليوم اللي فات زي تطبيق الفروع
 const ymdLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => ymdLocal(new Date());
-const APP_BUILD = '22-12 · 20:45'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
+const APP_BUILD = '23-12 · 14:15'; function isSettleParty(p){ return /^تسوي[ةه]\s*(ال)?جرد/.test(String(p||'').trim()); }; window.__BUILD__ = APP_BUILD;
 const uid = p => p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); // فيها وقت الإنشاء — بتساعد نعرف ترتيب الحركات لو احتجنا نراجع
 const item = id => S.items.find(i=>i.id===id);
 const periodLabel = p => { const [y,m]=p.split('-'); return `شهر ${+m} / ${y}`; };
@@ -8406,7 +8406,25 @@ function itemModal(it){
       ${it?`<button class="btn danger" data-act="del-item" data-id="${e.id}" style="margin-inline-start:auto">حذف الصنف</button>`:''}</div>
   </div></div>`;
 }
+// ⚖️ كتابة الوصفة بالكيلو/الجرام من غير ما نغيّر وحدة الصنف: l.qty دايمًا بوحدة الصنف، وl.dv الرقم اللي اتكتب بالوزن (l.du = kg / g)
+const rlIsKg=u=>/^(كيلو|كجم|kg|kilo)$/i.test(String(u||'').trim()), rlIsG=u=>/^(جرام|جم|g|gm|gram)$/i.test(String(u||'').trim());
+function rlKgGuess(it){ const t=String((it.desc||'')+' '+(it.name||'')).toLowerCase(); const W='(kg|kilo|كيلو|كجم|grm|gram|gms|gm|gr|g|جرام|جم)(?![a-z\\u0621-\\u064a])'; const k=(n,u)=>/^(kg|kilo|كيلو|كجم)$/.test(u)?+n:+n/1000;
+  let m=t.match(new RegExp('(\\d+)\\s*[*x×]\\s*(\\d+(?:\\.\\d+)?)\\s*'+W)); if(m){ const one=k(m[2],m[3]); return /كرتون|carton|box/i.test(it.unit||'')?one*(+m[1]):one; }
+  m=t.match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*'+W)); return m?k(m[1],m[2]):0; }
+// وزن وحدة الصنف بالكيلو: مكتوب في الوصفة دلوقتي ← محفوظ قبل كده ← من وصف الصنف
+function rlKg(l){ const it=l.itemId?item(l.itemId):null; if(!it) return {k:0}; if(rlIsKg(it.unit)) return {k:1,fix:true}; if(rlIsG(it.unit)) return {k:0.001,fix:true};
+  if(l.kg!==undefined) return {k:+l.kg>0?+l.kg:0}; const sv=S.unitConv&&S.unitConv[it.id]&&S.unitConv[it.id].rkg; if(sv&&+sv.f>0&&sv.u===it.unit) return {k:+sv.f,saved:true};
+  const g=rlKgGuess(it); return {k:g>0?+g.toFixed(6):0,guess:g>0}; }
+const rlMul=l=>l.du==='g'?1000:1; const rlR=(v,d)=>String(+(+v).toFixed(d));
+function rlCalc(l){ if((l.du==='kg'||l.du==='g')&&l.dv!==undefined){ const k=rlKg(l).k; l.qty=(k>0&&+l.dv>0)?+(+l.dv/rlMul(l)/k).toFixed(9):''; } return l; }
+function rlShow(l){ if(l.du!=='kg'&&l.du!=='g') return l.qty; if(l.dv!==undefined) return l.dv; const k=rlKg(l).k; return (k>0&&+l.qty>0)?rlR(+l.qty*k*rlMul(l), l.du==='g'?2:5):''; }
+function rlSetUnit(l,u){ const old=l.du; if(u===old) return; if(l.dv!==undefined){ if(u==='g'&&old==='kg') l.dv=+l.dv>0?rlR(+l.dv*1000,3):l.dv; else if(u==='kg'&&old==='g') l.dv=+l.dv>0?rlR(+l.dv/1000,6):l.dv; else { if(!(rlKg(l).k>0)) l.qty=l.dv; delete l.dv; } } l.du=u; }
+function rlAuto(l){ if(l.du!==undefined||!l.itemId||ui.rdu!=='kg') return; const it=item(l.itemId); if(!it||rlIsKg(it.unit)||it.water||/^(مياه|water)/i.test(it.name)) return; if(rlKg(l).k>0) l.du='kg'; }
+function rlSub(l){ const it=l.itemId?item(l.itemId):null; if(!it) return ''; const w=l.du==='kg'||l.du==='g'; return `${esc(it.cat)} · الوحدة: ${esc(it.unit)}${w&&!rlIsKg(it.unit)&&+l.qty>0?` · <b>= ${rlR(l.qty,6)} ${esc(it.unit)}</b>`:''}`; }
+function rlPatch(i){ readLines(); const l=ui.rlines[i]; const h=document.querySelector(`[data-rlhint="${i}"]`); if(l&&h&&l.itemId) h.innerHTML=rlSub(l); }
 function recipeModal(editRecipe){
+  if(ui.rdu===undefined){ try{ ui.rdu=localStorage.getItem('rcp_du')||''; }catch(e){ ui.rdu=''; } }
+  ui.rlines.forEach(rlAuto);
   const r = editRecipe;
   const outItem = r ? item(r.outItemId) : null;
   const cats = [...new Set(S.items.map(i=>i.cat))];
@@ -8442,15 +8460,18 @@ function recipeModal(editRecipe){
       </div>
       <label class="f">الخامات المستهلكة في التشغيلة الواحدة</label>
       <div class="hint" style="margin-bottom:6px">اكتب أول حروف من اسم الخامة وهتظهرلك، أو اختار من القايمة</div>
+      <label style="display:flex;gap:6px;align-items:center;margin-bottom:8px;cursor:pointer;font-size:13px"><input type="checkbox" data-act="rl-allkg" ${ui.rdu==='kg'?'checked':''}> ⚖️ اكتب الخامات بالكيلو <span class="hint">(وحدة الصنف في المخزن مش هتتغير)</span></label>
       <datalist id="rmat-list">${S.items.map(x=>`<option value="${esc(x.name)}">${esc(x.cat)} · ${esc(x.unit)}</option>`).join('')}</datalist>
       <div class="rlines" id="rlines">
         ${ui.rlines.map((l,i)=>{ const cur = l.itemId? item(l.itemId) : null;
           return `<div class="rline">
           <div style="flex:1;min-width:0">
             <input type="text" list="rmat-list" data-rl="${i}" value="${cur?esc(cur.name):''}" placeholder="اكتب اسم الخامة…" style="width:100%">
-            <div class="hint" data-rlhint="${i}" style="margin-top:2px">${cur?`${esc(cur.cat)} · الوحدة: ${esc(cur.unit)}`:''}</div>
+            <div class="hint" data-rlhint="${i}" style="margin-top:2px">${rlSub(l)}</div>
+            ${(()=>{ if(!cur||(l.du!=='kg'&&l.du!=='g')) return ''; const K=rlKg(l); if(K.fix) return ''; return `<div style="display:flex;gap:5px;align-items:center;margin-top:4px;font-size:12px;flex-wrap:wrap;${K.k>0?'':'color:var(--red);font-weight:700'}">1 ${esc(cur.unit)} = <input type="number" step="any" min="0" data-rkg="${i}" data-was="${K.k||''}" value="${K.k||''}" placeholder="الوزن" style="width:74px;padding:3px 6px;text-align:center"> كيلو${K.guess?' <span class="hint">من وصف الصنف — راجعه</span>':''}</div>`; })()}
           </div>
-          <input type="number" step="any" class="cell" data-rq="${i}" value="${l.qty}" placeholder="كمية">
+          <div style="display:flex;flex-direction:column;gap:3px;width:92px;flex:none"><input type="number" step="any" class="cell" data-rq="${i}" data-was="${esc(String(rlShow(l)))}" value="${esc(String(rlShow(l)))}" placeholder="كمية" style="width:100%">
+          ${cur?`<select data-rdu="${i}" data-cur="${l.du||'base'}" title="الوحدة اللي بتكتب بيها هنا بس" style="width:100%;padding:2px 4px;font-size:12px"><option value="base" ${l.du!=='kg'&&l.du!=='g'?'selected':''}>${esc(cur.unit)}</option>${rlIsKg(cur.unit)?'':`<option value="kg" ${l.du==='kg'?'selected':''}>كيلو</option>`}${rlIsG(cur.unit)?'':`<option value="g" ${l.du==='g'?'selected':''}>جرام</option>`}</select>`:''}</div>
           <label title="ناتج ثانوي: بيطلع من الإنتاج (زي الجناحين من الفروج المخلي) — بيدخل المخزن، وقيمته بتتخصم من تكلفة المنتج" style="display:flex;align-items:center;gap:3px;font-size:11.5px;white-space:nowrap;cursor:pointer;${l.by?'color:#2E7D32;font-weight:700':''}"><input type="checkbox" data-rby="${i}"${l.by?' checked':''}> ناتج ثانوي</label>
           <button class="btn sm danger" data-rdel="${i}">×</button></div>`;}).join('')}
       </div>
@@ -11480,6 +11501,10 @@ function bind(){
   root.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{ui.modal=runModal(S.recipes.find(r=>r.id===b.dataset.run));render();});
   root.querySelectorAll('[data-close]').forEach(el=>el.onclick=e=>{if(e.target===el){ui.modal=null;ui._cc=0;render();}});
   root.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{readLines();readRecipeHeader();ui.rlines.splice(+b.dataset.rdel,1);if(!ui.rlines.length)ui.rlines=[{itemId:'',qty:''}];ui.modal=recipeModal(ui.editingRecipe);render();});
+  root.querySelectorAll('[data-rq],[data-rkg]').forEach(el=>el.addEventListener('input',()=>rlPatch(+(el.dataset.rq??el.dataset.rkg))));
+  root.querySelectorAll('[data-rkg]').forEach(el=>el.onchange=()=>{ readLines(); readRecipeHeader(); ui.modal=recipeModal(ui.editingRecipe); render(); });
+  root.querySelectorAll('[data-rdu]').forEach(el=>el.onchange=()=>{ const i=+el.dataset.rdu, u=el.value; readLines(); readRecipeHeader(); rlSetUnit(ui.rlines[i],u); ui.modal=recipeModal(ui.editingRecipe); render();
+    const w=document.querySelector(`[data-rkg="${i}"]`), q=document.querySelector(`[data-rq="${i}"]`); const f=(w&&!w.value)?w:q; if(f) f.focus(); });
   // لما تختار خامة في آخر صف، بيتفتح صف جديد فاضي لوحده — مش محتاج تدوس "+ خامة" كل مرة
   root.querySelectorAll('[data-rl]').forEach(inp=>{
     const norm = s => String(s||'').trim().toLowerCase();
@@ -11499,8 +11524,8 @@ function bind(){
       const idx = +inp.dataset.rl;
       const matched = S.items.find(i=>norm(i.name)===norm(inp.value));
       readLines(); readRecipeHeader();
-      if(matched && idx === ui.rlines.length-1){
-        ui.rlines.push({itemId:'',qty:''});
+      if(matched){
+        if(idx === ui.rlines.length-1) ui.rlines.push({itemId:'',qty:''});
         ui.modal=recipeModal(ui.editingRecipe);
         render();
         setTimeout(()=>{ const q=document.querySelector(`[data-rq="${idx}"]`); if(q){ q.focus(); q.select(); } },40);
@@ -11542,11 +11567,16 @@ function bind(){
 function readLines(){
   const box=$('#rlines'); if(!box) return;
   const norm = s => String(s||'').trim().toLowerCase();
-  ui.rlines = [...box.querySelectorAll('.rline')].map(el=>{
+  const prev=ui.rlines||[]; ui.rlines = [...box.querySelectorAll('.rline')].map((el,ix)=>{
     const nameEl = el.querySelector('[data-rl]');
     const qtyEl  = el.querySelector('[data-rq]'); const byEl = el.querySelector('[data-rby]');
     const it = nameEl ? S.items.find(i=>norm(i.name)===norm(nameEl.value)) : null;
-    return { itemId: it? it.id : '', qty: qtyEl? qtyEl.value : '', raw: nameEl? nameEl.value : '', by: !!(byEl&&byEl.checked) };
+    const L={ itemId: it? it.id : '', qty: qtyEl? qtyEl.value : '', raw: nameEl? nameEl.value : '', by: !!(byEl&&byEl.checked) };
+    // الوحدة/الوزن المكتوبين في السطر (لو الخامة نفسها ما اتغيرتش)
+    const o=prev[ix], duEl=el.querySelector('[data-rdu]'), kgEl=el.querySelector('[data-rkg]');
+    if(o&&duEl&&it&&o.itemId===it.id){ L.du=o.du; if(o.kg!==undefined) L.kg=o.kg; if(kgEl&&kgEl.value!==kgEl.dataset.was) L.kg=kgEl.value;
+      if(L.du==='kg'||L.du==='g'){ L.qty=o.qty; if(o.dv!==undefined) L.dv=o.dv; if(qtyEl.value!==qtyEl.dataset.was) L.dv=qtyEl.value; rlCalc(L); } }
+    return L;
   });
 }
 // بنحفظ الحقول العلوية (اسم الوصفة/المنتج/الكمية/الوحدة/التصنيف) قبل أي إعادة بناء للنافذة، عشان ما تضيعش لما تضيف خامة جديدة
@@ -16176,6 +16206,9 @@ async function _act(a,d){
     if(!ui.rlines.some(l=>l.itemId===w.id)){ const e=ui.rlines.findIndex(l=>!l.itemId&&!l.raw); if(e>=0) ui.rlines[e]={itemId:w.id,qty:''}; else ui.rlines.push({itemId:w.id,qty:''}); }
     ui.modal=recipeModal(ui.editingRecipe); render(); setTimeout(()=>{ const i=ui.rlines.findIndex(l=>l.itemId===w.id); const el=document.querySelector(`[data-rq="${i}"]`); if(el){ el.focus(); el.scrollIntoView({block:'center'}); } },60);
     return toast('💧 اكتب كمية المياه بالكيلو (اللتر = كيلو) — سعرها صفر ومش بتتخصم من المخزن'); }
+  if(a==='rl-allkg'){ readLines(); readRecipeHeader(); ui.rdu=ui.rdu==='kg'?'':'kg'; try{ localStorage.setItem('rcp_du',ui.rdu); }catch(e){}
+    ui.rlines.forEach(l=>{ if(!l.itemId) return; if(ui.rdu==='kg'){ if(l.du==='g') return; const it=item(l.itemId); if(it&&!rlIsKg(it.unit)&&rlKg(l).k>0) rlSetUnit(l,'kg'); } else { rlSetUnit(l,'base'); delete l.du; } });
+    ui.modal=recipeModal(ui.editingRecipe); return render(); }
   if(a==='add-line'){ readLines(); readRecipeHeader(); ui.rlines.push({itemId:'',qty:''}); ui.modal=recipeModal(ui.editingRecipe); return render(); }
  
   if(a==='rr-scale' || a==='rr-skip'){
@@ -16588,12 +16621,15 @@ async function _act(a,d){
     readLines();
     const name=$('#r-name').value.trim(), outName=($('#r-out-name').value||'').trim(), outQty=+$('#r-outqty').value;
     if(!name||!outName||!outQty) return toast('اكتب اسم الوصفة والمنتج والكمية',1);
+    { const bad=ui.rlines.find(l=>l.itemId&&(l.du==='kg'||l.du==='g')&&!(rlKg(l).k>0)&&(+l.dv>0||+l.qty>0)); if(bad){ const it=item(bad.itemId); return toast(`اكتب وزن الـ${it.unit} بالكيلو في سطر «${it.name}»`,1); } }
     const lines=ui.rlines.filter(l=>l.itemId&&+l.qty>0).map(l=>l.by?{itemId:l.itemId,qty:+l.qty,by:true}:{itemId:l.itemId,qty:+l.qty});
     if(!lines.filter(l=>!l.by).length) return toast('ضيف خامة واحدة على الأقل (غير الناتج الثانوي)',1);
     // لو المستخدم كتب اسم خامة مش موجود، نوقفه بدل ما نحفظ وصفة ناقصة من غير ما يحس
     const unknown = ui.rlines.filter(l=>!l.itemId && String(l.raw||'').trim()).map(l=>l.raw);
     if(unknown.length) return toast(`الخامات دي مش موجودة في كارت الأصناف: ${unknown.slice(0,3).join('، ')}${unknown.length>3?` و${unknown.length-3} كمان`:''}`,1);
 
+    // الوزن بيتحفظ مع الصنف عشان الوصفات الجاية
+    ui.rlines.forEach(l=>{ if(!l.itemId||(l.du!=='kg'&&l.du!=='g')) return; const K=rlKg(l), it=item(l.itemId); if(K.fix||!(K.k>0)) return; S.unitConv=S.unitConv||{}; (S.unitConv[it.id]=S.unitConv[it.id]||{}).rkg={f:K.k,u:it.unit}; });
     let outIt = S.items.find(i=>i.name.toLowerCase()===outName.toLowerCase());
     if(!outIt){
       const unit=($('#r-out-unit').value||'').trim();
